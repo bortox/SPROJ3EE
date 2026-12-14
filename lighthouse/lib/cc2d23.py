@@ -1,6 +1,7 @@
 import time
-from const import LH_RH_FOG_THRESHOLD
+from default_values import LH_RH_FOG_THRESHOLD
 from light import LighthouseEmitter
+
 class CC2D23:
     def __init__(self, i2c, address=0x28):
         self.i2c = i2c

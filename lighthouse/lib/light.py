@@ -1,4 +1,4 @@
-from lighthouse.lib.const import LH_LDR_MIN_VALUE, LH_LDR_MAX_VALUE, LH_BACKUP_PWM_FREQ
+from default_values import LH_LDR_MIN_VALUE, LH_LDR_MAX_VALUE, LH_BACKUP_PWM_FREQ
 from machine import Pin, ADC, PWM
 # The lighthouse has two digital inputs to see if each LED (main and reserve) bright enough or not
 # The LEDs are powered by the board

@@ -1,4 +1,4 @@
-from lighthouse.lib.const import (
+from default_values import (
     DAC_DATA_MASK,
     DAC_PDM_MASK,
     SERVO_DEG_SPAN,

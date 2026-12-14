@@ -3,7 +3,7 @@ from machine import Pin
 
 
 class InfraredTx:
-    def __init__(self, pin: Pin, rmt: RMT = None, rmt_number: int = 0, carrier_freq: int = 38000) -> None:
+    def __init__(self, pin: Pin, rmt: RMT = None, carrier_freq: int = 38000) -> None:
         self.pin = pin
         if rmt is None:
             # resolution_hz=1000000 gives 1µs ticks (equivalent to clock_div=80 on an 80MHz clock)

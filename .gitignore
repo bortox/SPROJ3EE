@@ -1,0 +1,21 @@
+# IDE metadata
+.idea/
+.vscode/
+
+# CMake and ESP-IDF build output
+cmake-build-*/
+build/
+sdkconfig.old
+
+# Generated binaries and reports
+*.elf
+*.bin
+*.map
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# OS files
+.DS_Store
+Thumbs.db

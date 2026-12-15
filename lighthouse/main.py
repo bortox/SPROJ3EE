@@ -2,7 +2,6 @@
 # ai disclosure: test code generated with ai by inputting the other modules
 import time
 from machine import Pin
-
 from board import Board, get_chip_id, get_firmware, get_machine
 from cc2d23 import CC2D23
 from data import TrackedValue
@@ -11,11 +10,13 @@ import i2c_lcd_test
 from ir import NEC
 from light import LighthouseEmitter
 from servo import DAC121, Servo
+from vl53l0x import VL53L0X
 
 # --- Test Section Toggles (Disabled by default) ---
 TEST_BOARD = True
 TEST_LCD = False
 TEST_SENSOR = False
+TEST_VL53L0X = False
 TEST_LIGHTHOUSE = False
 TEST_SERVO = False
 TEST_IR = False
@@ -139,7 +140,9 @@ if TEST_SENSOR:
         temp = sensor.get_temperature()
         rh = sensor.get_humidity()
 
-        temp_tracker = TrackedValue(maxlen=10)
+        temp_tracker = TrackedValue(
+            maxlen=10, store_path="/temperature.jsonl", flush_every=10
+        )
         temp_tracker.update(temp)
 
         print_update(
@@ -156,7 +159,29 @@ if TEST_SENSOR:
         print_update(3, "CC2D23", False, err=e)
 
 
-# --- 4. Lighthouse Emitter ---
+# --- 4. VL53L0X Time-of-Flight Distance Sensor ---
+if TEST_VL53L0X:
+    try:
+        # Constructor performs sensor setup/calibration; range performs a
+        # blocking single-shot measurement. A timeout prevents endless polling.
+        sensor = VL53L0X(board.i2c, io_timeout_s=2)
+        distance_mm = sensor.range
+
+        print_update(
+            4,
+            "VL53L0X",
+            True,
+            (
+                f"Range: {distance_mm} mm",
+                f"Distance: {distance_mm / 10:.1f} cm",
+                f"I2C Addr: 0x29",
+            ),
+        )
+    except Exception as e:
+        print_update(4, "VL53L0X", False, err=e)
+
+
+# --- 5. Lighthouse Emitter ---
 if TEST_LIGHTHOUSE:
     try:
         emitter = LighthouseEmitter(
@@ -176,7 +201,7 @@ if TEST_LIGHTHOUSE:
         emitter.set_backup_override(False)
 
         print_update(
-            4,
+            5,
             "LIGHTHOUSE",
             True,
             (
@@ -186,10 +211,10 @@ if TEST_LIGHTHOUSE:
             ),
         )
     except Exception as e:
-        print_update(4, "LIGHTHOUSE", False, err=e)
+        print_update(5, "LIGHTHOUSE", False, err=e)
 
 
-# --- 5. DAC121 & Servo ---
+# --- 6. DAC121 & Servo ---
 if TEST_SERVO:
     try:
         dac = DAC121(board.i2c)
@@ -214,7 +239,7 @@ if TEST_SERVO:
         servo.set_angle(0.0)
 
         print_update(
-            5,
+            6,
             "SERVO",
             True,
             (
@@ -224,16 +249,16 @@ if TEST_SERVO:
             ),
         )
     except Exception as e:
-        print_update(5, "SERVO", False, err=e)
+        print_update(6, "SERVO", False, err=e)
 
 
-# --- 6. Infrared NEC Transmitter ---
+# --- 7. Infrared NEC Transmitter ---
 if TEST_IR:
     try:
         ir_tx = NEC(pin=Pin(PIN_IR_TX))
         ir_tx.send(device_id=0x00, command=0x01)
         print_update(
-            6,
+            7,
             "IR TX",
             True,
             (
@@ -243,7 +268,7 @@ if TEST_IR:
             ),
         )
     except Exception as e:
-        print_update(6, "IR TX", False, err=e)
+        print_update(7, "IR TX", False, err=e)
 
 
 # --- Done ---

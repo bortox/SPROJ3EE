@@ -1,3 +1,4 @@
+from data import Node, TrackedValue
 from default_values import (
     DAC_DATA_MASK,
     DAC_PDM_MASK,
@@ -77,55 +78,50 @@ def angle_to_duty_cycle(angle: float)  -> int:
     return int(750000 + angle * 1500000 / SERVO_DEG_SPAN)
 
 
-class Servo:
+class Servo(Node):
     """High-level servo control over a DAC121."""
 
-    def __init__(self, dac: DAC121, pwm_backup_pin: int) -> None:
+    def __init__(self, dac: DAC121, pwm_backup_pin: int, name: str = "servo") -> None:
+        super().__init__(name)
         self._dac = dac
 
         # PWM backup system
         self._pwm_backup_pin = Pin(pwm_backup_pin, Pin.OUT, value=0)
-        self._backup_override = False
-        self._backup_enabled = False
         self.pwm = None
+
+        # Per-instance TrackedValues (zero decorators, multi-instance safe)
+        self.last_angle = TrackedValue(0.0, settable=True, on_set=self._apply_angle)
+        self.backup_override = TrackedValue(False, settable=True, on_set=self._apply_backup)
+        self.backup_enabled = TrackedValue(False)
+
         self.last_angle = 0.0
-        self.set_angle(self.last_angle)
 
-    def set_backup(self, enabled: bool):
-        self._backup_override = enabled
-        self.check_backup_pwm()
-
-
-    def get_angle(self, read_dac: bool=False) -> float:
-        if read_dac:
-            return reading_to_angle(self._dac.get_data())
-        else:
-            return self.last_angle
-
-    def check_backup_pwm(self):
-        if self._backup_override:
-            if not self._backup_enabled:
-                # TODO check with Beni if we need something to disable the main system
-                self.pwm = PWM(
-                    self._pwm_backup_pin,
-                    freq=SERVO_BACKUP_PWM_FREQ
-                )
-                self.pwm.duty_ns(angle_to_duty_cycle(self.last_angle))
-                self._backup_enabled = True
-        else:
-            if self._backup_enabled:
-                # Remove PWM object and reinit PWM pin to be LOW
-                self.pwm.deinit()
-                self.pwm = None  # MicroPython's garbage collector will take care of this
-                self._pwm_backup_pin.init(Pin.OUT, value=0)
-                self._backup_enabled = False
-
-    def set_angle(self, angle: float) -> None:
+    def _apply_angle(self, angle: float) -> float:
         clamped = max(0.0, min(float(SERVO_DEG_SPAN), float(angle)))
-        #TODO raise warning to the errormanager
-        if not self._backup_enabled:
+        if not self.backup_enabled:
             self._dac.set_data(angle_to_reading(clamped))
         else:
             self.pwm.duty_ns(angle_to_duty_cycle(clamped))
-        self.last_angle = clamped
+        return clamped
 
+    def _apply_backup(self, enabled: bool) -> bool:
+        enabled = bool(enabled)
+        if enabled and not self.backup_enabled:
+            self.pwm = PWM(self._pwm_backup_pin, freq=SERVO_BACKUP_PWM_FREQ)
+            self.pwm.duty_ns(angle_to_duty_cycle(self.last_angle))
+            self.values["backup_enabled"].update(True)
+        elif not enabled and self.backup_enabled:
+            self.pwm.deinit()
+            self.pwm = None
+            self._pwm_backup_pin.init(Pin.OUT, value=0)
+            self.values["backup_enabled"].update(False)
+        return enabled
+
+    def set_backup(self, enabled: bool):
+        self.backup_override = enabled
+
+    def get_angle(self, read_dac: bool=False) -> float:
+        return reading_to_angle(self._dac.get_data()) if read_dac else self.last_angle
+
+    def set_angle(self, angle: float) -> None:
+        self.last_angle = angle

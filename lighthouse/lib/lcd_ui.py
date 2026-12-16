@@ -1,9 +1,12 @@
 import time
 
 from default_values import (
+    IR_TOO_NEAR_MM,
+    LIDAR_CROSSTALK_MM,
     LCD_ERROR_MS,
     LCD_ROTATE_MS,
 )
+from radar import get_board_edge_dist_mm
 
 
 def _pad20(text: str) -> str:
@@ -97,7 +100,17 @@ class LcdController:
         for i in range(count):
             angle = angles[len(angles) - count + i][1]
             dist = distances[len(distances) - count + i][1]
-            text = f"{int(angle):03d}d {int(dist):4d}mm"
+            angle = 0 if angle is None else float(angle)
+            dist_mm = 0 if dist is None else int(dist)
+            if LIDAR_CROSSTALK_MM <= dist_mm < IR_TOO_NEAR_MM:
+                bar = "###"
+            elif IR_TOO_NEAR_MM <= dist_mm < 450:
+                bar = "## "
+            elif 450 <= dist_mm < get_board_edge_dist_mm(angle):
+                bar = "#  "
+            else:
+                bar = "   "
+            text = f"{int(angle):03d}d {min(9999, max(0, dist_mm)):4d}mm {bar}"
             row = 4 - count + i
             lines[row] = self._with_badge(text, badge) if row == 3 else _pad20(text)
         return lines

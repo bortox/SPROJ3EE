@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import os
 
 try:
@@ -7,7 +8,7 @@ except ImportError:
     import json
 
 from auth import has_role, issue_nonce, verify_signed_request
-from data import _async_yield, now_epoch_s
+from data import MIN_SYNCED_EPOCH, _async_yield, history_archive_files, now_epoch_s
 from wifi import set_rtc_epoch
 
 _INDEX_PATHS = ("www/index.html", "lighthouse/www/index.html")
@@ -61,8 +62,10 @@ def _parse_query(qs: str) -> dict:
 
 
 async def _send_response(writer, status: int, ctype: str, body: bytes, extra_headers: str = "") -> None:
+    if status == 204:
+        body = b""
     reason = {
-        200: "OK", 400: "Bad Request", 401: "Unauthorized",
+        200: "OK", 204: "No Content", 302: "Found", 400: "Bad Request", 401: "Unauthorized",
         403: "Forbidden", 404: "Not Found", 413: "Payload Too Large",
     }.get(status, "Error")
     hdr = (
@@ -82,7 +85,7 @@ async def _send_json(writer, status: int, obj, extra_headers: str = "") -> None:
     await _send_response(writer, status, "application/json", json.dumps(obj).encode("utf-8"), extra_headers)
 
 
-async def _stream_index(writer) -> None:
+async def _stream_index(writer, head=False) -> None:
     for p in _INDEX_PATHS:
         try:
             size = os.stat(p)[6]
@@ -97,9 +100,11 @@ async def _stream_index(writer) -> None:
         ).encode("ascii")
         writer.write(hdr)
         await writer.drain()
+        if head:
+            return
         with open(p, "rb") as f:
             while True:
-                chunk = f.read(1024)
+                chunk = f.read(4096)
                 if not chunk:
                     break
                 writer.write(chunk)
@@ -109,21 +114,12 @@ async def _stream_index(writer) -> None:
 
 
 def _history_files() -> list:
-    files = []
-    try:
-        for fname in sorted(os.listdir("/")):
-            if fname.startswith("history_") and fname.endswith(".jsonl"):
-                files.append("/" + fname)
-    except OSError:
-        pass
-    files.append("/history.jsonl")
-    return files
+    return history_archive_files()
 
 
 async def _stream_history_download(writer, root) -> None:
-    await root.flush_all_async(force=True)
-    root._history_busy += 1
-    try:
+    async with root._history_lock:
+        await root._flush_all_locked(force=True)
         hdr = (
             "HTTP/1.1 200 OK\r\n"
             "Content-Type: application/x-ndjson\r\n"
@@ -136,15 +132,13 @@ async def _stream_history_download(writer, root) -> None:
             try:
                 with open(fpath, "rb") as f:
                     while True:
-                        chunk = f.read(512)
+                        chunk = f.read(4096)
                         if not chunk:
                             break
                         writer.write(chunk)
                         await writer.drain()
             except OSError:
                 continue
-    finally:
-        root._history_busy -= 1
 
 
 def _history_start(history, cutoff):
@@ -182,13 +176,19 @@ def _downsample_indices(total, limit):
     return [idx * (total - 1) // (limit - 1) for idx in range(limit)]
 
 
-async def _flash_history(target, start_ts, end_ts):
+async def _flash_history(target, start_ts, end_ts, limit=500):
     """Read matching flash records; return them in chronological order."""
     items = []
+    cap = max(2, limit * 2)
+    stride = 1
+    matched = 0
+    last_item = None
+    total_lines = 0
     for fpath in _history_files():
-        if fpath != "/history.jsonl":
+        fname = fpath.rsplit("/", 1)[-1]
+        if fname != "history.jsonl":
             try:
-                max_ts = int(fpath.rsplit("_", 1)[1].split(".", 1)[0])
+                max_ts = int(fname.rsplit("_", 1)[1].split(".", 1)[0])
                 if start_ts and max_ts < start_ts:
                     continue
             except Exception:
@@ -198,35 +198,49 @@ async def _flash_history(target, start_ts, end_ts):
                 line_no = 0
                 for line in f:
                     line_no += 1
-                    if line_no % 50 == 0:
+                    total_lines += 1
+                    if line_no % 200 == 0:
                         await _async_yield()
+                    if total_lines % 1000 == 0 and hasattr(gc, "collect"):
+                        gc.collect()
                     if target not in line:
                         continue
                     try:
                         rec = json.loads(line)
                         if (rec.get("path") == target and
                                 start_ts <= rec.get("ts", 0) <= end_ts):
-                            items.append([rec["ts"], rec["value"]])
+                            last_item = [rec["ts"], rec["value"]]
+                            if matched % stride == 0:
+                                items.append(last_item)
+                            matched += 1
+                            if len(items) >= cap:
+                                items = items[::2]
+                                stride *= 2
                     except Exception:
                         continue
         except OSError:
             continue
+    if last_item is not None and (not items or items[-1] != last_item):
+        items.append(last_item)
+        if len(items) > cap:
+            items = items[::2]
     items.sort(key=lambda item: item[0])
     return items
 
 
 async def _query_history(root, raw_path: str, mins: int, max_items: int = 500,
-                         from_ts=None, to_ts=None) -> list:
+                         from_ts=None, to_ts=None, ram_only=False) -> list:
     """Serve the requested window from RAM, using flash only for older samples."""
     target = _normalize_path(raw_path, root.name)
     now = now_epoch_s()
+    all_history = from_ts is None and to_ts is None and mins == 0
     if from_ts is not None or to_ts is not None:
         cutoff = int(from_ts) if from_ts is not None else 0
         end_ts = int(to_ts) if to_ts is not None else now
         if cutoff > end_ts:
             return []
     else:
-        cutoff = (now - mins * 60) if mins > 0 else 0
+        cutoff = now - mins * 60 if mins > 0 else 0
         end_ts = now
     try:
         _, _, tv = _resolve_node_value(root, raw_path)
@@ -235,25 +249,54 @@ async def _query_history(root, raw_path: str, mins: int, max_items: int = 500,
 
     history = tv.history
     count = len(history)
-    ram_start = _history_start(history, cutoff)
-    ram_end = _history_end(history, end_ts)
-    need_flash = count == 0 or cutoff < history[0][0]
-    flash_items = []
-    if need_flash:
-        root._history_busy += 1
-        try:
-            flash_items = await _flash_history(target, cutoff, end_ts)
-        finally:
-            root._history_busy -= 1
-        # History may have advanced while the flash scan yielded.
-        history = tv.history
-        count = len(history)
+    has_ram_synced = any(history[idx][0] >= MIN_SYNCED_EPOCH for idx in range(count))
+    synced_window = all_history and now >= MIN_SYNCED_EPOCH
+    if synced_window and has_ram_synced:
+        cutoff = MIN_SYNCED_EPOCH
+    if ram_only:
+        ram_start = _history_start(history, cutoff) if has_ram_synced and now >= MIN_SYNCED_EPOCH else 0
+        ram_end = _history_end(history, end_ts)
+        ram_start, ram_end = min(ram_start, ram_end), ram_end
+        flash_items = []
+    else:
         ram_start = _history_start(history, cutoff)
         ram_end = _history_end(history, end_ts)
-        if count:
-            earliest = history[0][0]
-            flash_items = [item for item in flash_items if item[0] < earliest]
-        flash_items.sort(key=lambda item: item[0])
+        flash_items = []
+        need_flash = synced_window or count == 0 or (ram_start < count and cutoff < history[ram_start][0])
+        if need_flash:
+            flash_end = end_ts
+            overlap_start = _history_start(history, MIN_SYNCED_EPOCH) if synced_window and has_ram_synced else (count if synced_window else ram_start)
+            if overlap_start < count:
+                flash_end = min(flash_end, history[overlap_start][0] - 1)
+            if synced_window:
+                scan_start = MIN_SYNCED_EPOCH
+                async with root._history_lock:
+                    flash_items = await _flash_history(target, scan_start, flash_end, limit=max_items)
+                found_synced_flash = bool(flash_items)
+                if has_ram_synced or found_synced_flash:
+                    cutoff = MIN_SYNCED_EPOCH
+                else:
+                    scan_start = 0
+                    fallback_end = min(end_ts, history[0][0] - 1) if count else end_ts
+                    async with root._history_lock:
+                        flash_items = await _flash_history(target, scan_start, fallback_end, limit=max_items)
+            else:
+                async with root._history_lock:
+                    flash_items = await _flash_history(target, cutoff, flash_end, limit=max_items)
+            if has_ram_synced and synced_window:
+                flash_items = [item for item in flash_items if item[0] >= MIN_SYNCED_EPOCH]
+            history = tv.history
+            count = len(history)
+            ram_start = _history_start(history, cutoff)
+            ram_end = _history_end(history, end_ts)
+            if ram_start < count:
+                flash_items = [item for item in flash_items if item[0] < history[ram_start][0]]
+            flash_items.sort(key=lambda item: item[0])
+
+    if ram_only and has_ram_synced and now >= MIN_SYNCED_EPOCH:
+        # The cutoff above excludes boot-recovered unsynced entries from RAM views.
+        ram_start = _history_start(history, MIN_SYNCED_EPOCH)
+        ram_end = _history_end(history, end_ts)
 
     ram_count = max(0, ram_end - ram_start)
     total = len(flash_items) + ram_count
@@ -295,15 +338,27 @@ async def handle_client(reader, writer, sys) -> None:
         raw_body_bytes = await asyncio.wait_for(reader.readexactly(clen), _READ_TIMEOUT_S) if clen > 0 else b""
         raw_body = raw_body_bytes.decode("utf-8")
 
-        if method == "GET" and path in ("/", "/index.html"):
+        host_only = headers.get("host", "").split(":", 1)[0].strip().lower()
+        if method in ("GET", "HEAD") and path == "/favicon.ico":
+            await _send_response(writer, 204, "image/x-icon", b"")
+            return
+
+        if (method in ("GET", "HEAD") and not path.startswith("/api/") and
+                ((host_only and host_only != "192.168.4.1") or path not in ("/", "/index.html"))):
+            await _send_response(writer, 302, "text/plain", b"",
+                                 "Location: http://192.168.4.1/#/\r\nCache-Control: no-store\r\n")
+            return
+
+        if method in ("GET", "HEAD") and path in ("/", "/index.html"):
             headers_sent = True
-            await _stream_index(writer)
+            await _stream_index(writer, head=(method == "HEAD"))
+        elif method == "HEAD":
+            await _send_response(writer, 404, "text/plain", b"")
         elif method == "GET" and path == "/api/nonce":
             await _send_json(writer, 200, {"nonce": issue_nonce()}, "Cache-Control: no-store\r\n")
         elif method == "GET" and path == "/api/state":
             await _send_json(writer, 200, {
                 "nodes": sys.root.latest_values(),
-                "active_faults": sys.active_faults,
                 "ts": now_epoch_s(),
             }, "Cache-Control: no-store\r\n")
         elif method == "GET" and path == "/api/radar":
@@ -320,12 +375,29 @@ async def handle_client(reader, writer, sys) -> None:
             mins = int(q.get("mins", "0") or "0")
             from_ts = int(q["from"]) if q.get("from") not in (None, "") else None
             to_ts = int(q["to"]) if q.get("to") not in (None, "") else None
-            items = await _query_history(sys.root, target, mins, from_ts=from_ts, to_ts=to_ts)
-            await _send_json(writer, 200, {"path": target, "count": len(items), "items": items},
+            items = await _query_history(sys.root, target, mins, from_ts=from_ts, to_ts=to_ts,
+                                         ram_only=q.get("ram") == "1")
+            await _send_json(writer, 200, {"path": target, "count": len(items), "items": items, "ts": now_epoch_s()},
                              "Cache-Control: no-store\r\n")
         elif method == "GET" and path == "/api/history/download":
             headers_sent = True
             await _stream_history_download(writer, sys.root)
+        elif method == "POST" and path == "/api/history/clear":
+            u, r = verify_signed_request(
+                headers.get("x-auth-user", ""), headers.get("x-auth-nonce", ""),
+                method, path, raw_body, headers.get("x-auth-sig", ""),
+            )
+            if u is None:
+                sys._log("WARN", "AUTH_DENIED", "Unauthorized /api/history/clear", headers.get("x-auth-user", ""))
+                await _send_json(writer, 401, {"ok": False, "error": "Unauthorized"})
+                return
+            if not has_role(r, "operator"):
+                sys._log("WARN", "AUTH_DENIED", f"{u}({r}) denied /api/history/clear", u)
+                await _send_json(writer, 403, {"ok": False, "error": "Forbidden"})
+                return
+            await sys.root.clear_history_async(clear_ram=True)
+            sys._log("INFO", "HISTORY_CLEARED", f"{u} cleared history", u)
+            await _send_json(writer, 200, {"ok": True})
         elif method == "POST" and path == "/api/time":
             u, r = verify_signed_request(
                 headers.get("x-auth-user", ""),
@@ -342,8 +414,12 @@ async def handle_client(reader, writer, sys) -> None:
                 await _send_json(writer, 403, {"ok": False, "error": "Forbidden"})
                 return
             data = json.loads(raw_body or "{}")
-            set_rtc_epoch(int(data["epoch_s"]))
-            sys._log("INFO", "RTC_ADMIN_SYNC", f"{u} synced RTC", int(data["epoch_s"]))
+            old_now = now_epoch_s()
+            req_ts = int(data["epoch_s"])
+            target_ts = max(old_now, req_ts) if old_now >= MIN_SYNCED_EPOCH and req_ts < old_now else req_ts
+            set_rtc_epoch(target_ts)
+            await sys.root.rebase_unsynced_timestamps_async(target_ts, old_now)
+            sys._log("INFO", "RTC_ADMIN_SYNC", f"{u} synced RTC", target_ts)
             await _send_json(writer, 200, {"ok": True, "ts": now_epoch_s()})
         elif method == "POST" and path == "/api/auth/check":
             u, r = verify_signed_request(

@@ -8,6 +8,7 @@ import asyncio
 
 
 LEVELS = ("INFO", "WARN", "ERROR")
+MIN_SYNCED_EPOCH = 1577836800
 _EPOCH_OFFSET = 946684800 if time.gmtime(0)[0] == 2000 else 0
 
 
@@ -21,7 +22,49 @@ def _is_num(v):
 
 
 _HISTORY_CHUNK = 512
-_FLUSH_YIELD_LINES = 64
+_FLUSH_YIELD_LINES = 200
+
+
+def _split_store_path(store_path: str):
+    if "/" in store_path:
+        parent, fname = store_path.rsplit("/", 1)
+        parent = parent or "/"
+    else:
+        parent, fname = ".", store_path
+    stem = fname.rsplit(".", 1)[0]
+    return parent, stem
+
+
+def history_archive_files(store_path: str = "/history.jsonl") -> list:
+    """Return rotated archive paths numerically by start timestamp, then active file."""
+    parent, stem = _split_store_path(store_path)
+    prefix = stem + "_"
+    archives = []
+    try:
+        names = os.listdir(parent)
+    except OSError:
+        names = []
+    for fname in names:
+        if fname.startswith(prefix) and fname.endswith(".jsonl"):
+            parts = fname[len(prefix):-6].split("_", 1)
+            try:
+                start_ts = int(parts[0])
+            except Exception:
+                start_ts = 0
+            full = (("" if parent == "/" else parent) + "/" + fname
+                    if parent != "." else fname)
+            archives.append((start_ts, fname, full))
+    archives.sort(key=lambda item: (item[0], item[1]))
+    out = [item[2] for item in archives]
+    out.append(store_path)
+    return out
+
+
+def _file_size(path: str) -> int:
+    try:
+        return os.stat(path)[6]
+    except OSError:
+        return 0
 
 
 def _new_array(typecode, length):
@@ -162,6 +205,10 @@ class EventHistory:
         start = self._seq - count
         return self._iter_seq(start, self._seq)
 
+    def clear(self):
+        self._items.clear()
+        self._start = self._count = self._seq = 0
+
 
 class NumericHistory:
     """Compact numeric history: array('I') timestamps + array('f') values.
@@ -260,6 +307,11 @@ class NumericHistory:
         start = self._seq - count
         return self._iter_seq(start, self._seq)
 
+    def clear(self):
+        self._timestamps = [None] * len(self._timestamps)
+        self._values = [None] * len(self._values)
+        self._start = self._count = self._seq = 0
+
 
 async def _async_yield():
     sleep_ms = getattr(asyncio, "sleep_ms", None)
@@ -270,13 +322,12 @@ async def _async_yield():
 
 
 def _write_sample(stream, path, ts, value):
-    stream.write('{"path":"')
-    stream.write(path)
-    stream.write('","ts":')
-    stream.write(str(ts))
-    stream.write(',"value":')
-    ujson.dump(value, stream)
-    stream.write("}\n")
+    line = '{"path":"' + path + '","ts":' + str(ts) + ',"value":' + ujson.dumps(value) + '}\n'
+    stream.write(line)
+    try:
+        return len(line.encode("utf-8"))
+    except AttributeError:
+        return len(line)
 
 
 class EventLog:
@@ -318,6 +369,14 @@ class EventLog:
         now = now_epoch_s() if ts is None else ts
         self._append(now, event)
 
+    def recover_sample(self, ts: int, value) -> None:
+        if isinstance(self.history, NumericHistory) and not _is_num(value):
+            return
+        if _is_num(value) and not isinstance(self.history, NumericHistory):
+            self.history = NumericHistory(self.maxlen)
+        self.history.append(ts, value)
+        self._unflushed = 0
+
 
 class TrackedValue(EventLog):
     """Telemetry/setting with history, min/max/mean, setter callback, and hysteresis rules."""
@@ -357,8 +416,29 @@ class TrackedValue(EventLog):
             on_trip, on_clear, False,
         ])
         return self
-
+    # TODO: check if here we are checking twice the ruleset
     def update(self, v, ts=None):
+        if v is None and isinstance(self.history, NumericHistory):
+            self.current = None
+            self.last_update = now_epoch_s() if ts is None else ts
+            for rule in self.rules:
+                trip_fn, clear_fn, level, code, msg, archive, on_trip, on_clear, active = rule
+                try:
+                    should_trip = bool(trip_fn(v))
+                except (TypeError, ValueError):
+                    should_trip = False
+                try:
+                    should_clear = bool(clear_fn(v))
+                except (TypeError, ValueError):
+                    should_clear = False
+                if not active and should_trip:
+                    rule[8] = True
+                    archive.update({"level": level, "code": code, "msg": msg, "val": v}, self.last_update)
+                    self._run_watch_callback(on_trip, v, code, archive)
+                elif active and should_clear:
+                    rule[8] = False
+                    self._run_watch_callback(on_clear, v, code, archive)
+            return
         if _is_num(v) and not isinstance(self.history, NumericHistory):
             history = NumericHistory(self.maxlen)
             for old_ts, old_value in self.history:
@@ -391,6 +471,17 @@ class TrackedValue(EventLog):
                 rule[8] = False
                 self._run_watch_callback(on_clear, v, code, archive)
 
+    def recover_sample(self, ts: int, value) -> None:
+        if value is None and isinstance(self.history, NumericHistory):
+            self._unflushed = 0
+            return
+        if _is_num(value) and not isinstance(self.history, NumericHistory):
+            self.history = NumericHistory(self.maxlen)
+        elif not _is_num(value) and isinstance(self.history, NumericHistory):
+            return
+        self.history.append(ts, value)
+        self._unflushed = 0
+
     def _run_watch_callback(self, callback, value, code, archive):
         if callback is None:
             return
@@ -415,13 +506,13 @@ class TrackedValue(EventLog):
 class Node:
     """Tree container for telemetry values and child subsystems."""
 
-    __slots__ = ("name", "children", "values", "_history_busy", "_ram_total")
+    __slots__ = ("name", "children", "values", "_history_lock", "_ram_total")
 
     def __init__(self, name):
         object.__setattr__(self, "name", name)
         object.__setattr__(self, "children", {})
         object.__setattr__(self, "values", {})
-        object.__setattr__(self, "_history_busy", 0)
+        object.__setattr__(self, "_history_lock", asyncio.Lock())
         try:
             total = gc.mem_alloc() + gc.mem_free()
         except AttributeError:
@@ -437,7 +528,7 @@ class Node:
         raise AttributeError(name)
 
     def __setattr__(self, name, value):
-        if name in ("name", "children", "values", "_history_busy"):
+        if name in ("name", "children", "values", "_history_lock"):
             object.__setattr__(self, name, value)
             return
         values = self.values
@@ -487,14 +578,18 @@ class Node:
         except Exception:
             pass
         # Keep at most 1 rotated archive so total flash usage stays bounded
-        base = store_path.rsplit(".", 1)[0]
-        for fname in os.listdir("/"):
-            if fname.startswith("history_") and fname.endswith(".jsonl"):
-                try:
-                    os.remove("/" + fname)
-                except OSError:
-                    pass
-        os.rename(store_path, f"{base}_{min_ts}_{max_ts}.jsonl")
+        parent, stem = _split_store_path(store_path)
+        for archive in history_archive_files(store_path)[:-1]:
+            try:
+                os.remove(archive)
+            except OSError:
+                pass
+        target = f"{stem}_{min_ts}_{max_ts}.jsonl"
+        if parent == "/":
+            target = "/" + target
+        elif parent != ".":
+            target = parent + "/" + target
+        os.rename(store_path, target)
 
     def _ram_low(self):
         """True once used heap reaches roughly half of the startup heap budget."""
@@ -528,67 +623,199 @@ class Node:
     def _flush_plans(self):
         return list(self._pending_plans())
 
-    def flush_all(self, force=False, store_path="/history.jsonl", max_bytes=131072):
+    def flush_all(self, force=False, store_path="/history.jsonl", max_bytes=524288):
         """Archive unflushed samples only under RAM pressure, or when forced."""
-        if self._history_busy or (not force and not self._ram_low()):
+        if self._history_lock.locked() or (not force and not self._ram_low()):
             return 0
         plans = self._flush_plans()
         if not plans:
             return 0
         written = 0
         finished = []
-        self._history_busy += 1
+        f = None
         try:
-            self._rotate_if_needed(store_path, max_bytes)
-            with open(store_path, "a") as f:
-                for full_path, item, start, end in plans:
-                    for ts, value in item.history._iter_seq(start, end):
-                        _write_sample(f, full_path, ts, value)
-                        written += 1
-                    finished.append((item, end))
-                f.flush()
+            f = open(store_path, "a")
+            cur_size = _file_size(store_path)
+            lines = 0
+            for full_path, item, start, end in plans:
+                for ts, value in item.history._iter_seq(start, end):
+                    if lines % _FLUSH_YIELD_LINES == 0 and cur_size >= max_bytes:
+                        f.flush()
+                        f.close()
+                        f = None
+                        self._rotate_if_needed(store_path, max_bytes)
+                        f = open(store_path, "a")
+                        cur_size = 0
+                    cur_size += _write_sample(f, full_path, ts, value)
+                    lines += 1
+                    written += 1
+                finished.append((item, end))
+            f.flush()
+            f.close()
+            f = None
             for item, end in finished:
                 self._finish_flush_plan(item, end)
             return written
         finally:
-            self._history_busy -= 1
+            if f is not None:
+                try:
+                    f.close()
+                except Exception:
+                    pass
 
-    async def flush_all_async(self, force=False, store_path="/history.jsonl", max_bytes=131072):
-        """Async variant that yields every 64 lines so HTTP requests stay responsive."""
-        if self._history_busy or (not force and not self._ram_low()):
+    async def flush_all_async(self, force=False, store_path="/history.jsonl", max_bytes=524288):
+        """Async variant that yields every 200 lines so HTTP requests stay responsive."""
+        if not force and self._history_lock.locked():
+            return 0
+        async with self._history_lock:
+            return await self._flush_all_locked(force, store_path, max_bytes)
+
+    async def _flush_all_locked(self, force=False, store_path="/history.jsonl", max_bytes=524288):
+        if not force and not self._ram_low():
             return 0
         plans = self._flush_plans()
         if not plans:
             return 0
         written = 0
         since_yield = 0
-        self._history_busy += 1
+        finished = []
+        f = None
         try:
-            self._rotate_if_needed(store_path, max_bytes)
-            with open(store_path, "a") as f:
-                for full_path, item, start, end in plans:
-                    pos = start
-                    while pos < end:
-                        stop = pos + _FLUSH_YIELD_LINES
-                        if stop > end:
-                            stop = end
-                        for ts, value in item.history._iter_seq(pos, stop):
-                            _write_sample(f, full_path, ts, value)
-                            written += 1
-                        count = stop - pos
-                        since_yield += count
-                        pos = stop
-                        # Commit counts before yielding so samples arriving
-                        # during the yield remain pending for the next flush.
-                        if pos == end:
-                            self._finish_flush_plan(item, end)
-                        if since_yield >= _FLUSH_YIELD_LINES:
-                            await _async_yield()
-                            since_yield = 0
-                f.flush()
+            f = open(store_path, "a")
+            cur_size = _file_size(store_path)
+            lines = 0
+            for full_path, item, start, end in plans:
+                pos = start
+                while pos < end:
+                    stop = min(end, pos + _FLUSH_YIELD_LINES)
+                    for ts, value in item.history._iter_seq(pos, stop):
+                        if lines % _FLUSH_YIELD_LINES == 0 and cur_size >= max_bytes:
+                            f.flush()
+                            f.close()
+                            f = None
+                            self._rotate_if_needed(store_path, max_bytes)
+                            f = open(store_path, "a")
+                            cur_size = 0
+                        cur_size += _write_sample(f, full_path, ts, value)
+                        lines += 1
+                        written += 1
+                    since_yield += stop - pos
+                    pos = stop
+                    if since_yield >= _FLUSH_YIELD_LINES:
+                        await _async_yield()
+                        since_yield = 0
+                finished.append((item, end))
+            f.flush()
+            f.close()
+            f = None
+            for item, end in finished:
+                self._finish_flush_plan(item, end)
             return written
         finally:
-            self._history_busy -= 1
+            if f is not None:
+                try:
+                    f.close()
+                except Exception:
+                    pass
+
+    def recover_from_flash(self, store_path="/history.jsonl") -> int:
+        lookup = {}
+        for path, node in self.walk():
+            for name, item in node.values.items():
+                if item.persist:
+                    lookup[path + "/" + name] = item
+        max_ts = 0
+        lines_seen = 0
+        for fpath in history_archive_files(store_path):
+            try:
+                with open(fpath, "r") as stream:
+                    for line in stream:
+                        lines_seen += 1
+                        if lines_seen % 1000 == 0 and hasattr(gc, "collect"):
+                            gc.collect()
+                        try:
+                            rec = ujson.loads(line)
+                            ts = int(rec.get("ts"))
+                            if ts > max_ts:
+                                max_ts = ts
+                            item = lookup.get(rec.get("path"))
+                            if item is None or "value" not in rec:
+                                continue
+                            if len(item.history) and ts < item.history[-1][0]:
+                                continue
+                            item.recover_sample(ts, rec["value"])
+                        except Exception:
+                            continue
+            except OSError:
+                continue
+        return max_ts
+
+    def _clear_history_files_and_ram(self, clear_ram, store_path):
+        for path in history_archive_files(store_path):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        for _, node in self.walk():
+            for item in node.values.values():
+                item._unflushed = 0
+                if clear_ram:
+                    item.history.clear()
+                    if hasattr(item, "min_val"):
+                        item.min_val = None
+                        item.max_val = None
+
+    def clear_history(self, clear_ram=True, store_path="/history.jsonl"):
+        if self._history_lock.locked():
+            raise RuntimeError("History busy")
+        self._clear_history_files_and_ram(clear_ram, store_path)
+
+    async def clear_history_async(self, clear_ram=True, store_path="/history.jsonl"):
+        async with self._history_lock:
+            self._clear_history_files_and_ram(clear_ram, store_path)
+            await _async_yield()
+
+    def rebase_unsynced_timestamps(self, new_epoch: int, old_epoch: int) -> int:
+        if self._history_lock.locked():
+            raise RuntimeError("History busy")
+        return self._rebase_unsynced_timestamps(new_epoch, old_epoch)
+
+    def _rebase_unsynced_timestamps(self, new_epoch: int, old_epoch: int) -> int:
+        if not old_epoch < MIN_SYNCED_EPOCH <= new_epoch:
+            return 0
+        offset = new_epoch - old_epoch
+        rebased = 0
+        for _, node in self.walk():
+            for item in node.values.values():
+                history = item.history
+                changed = False
+                if isinstance(history, NumericHistory):
+                    for idx in range(len(history)):
+                        pos = history._start + idx
+                        if pos >= history.maxlen: pos -= history.maxlen
+                        chunk, offset_idx = divmod(pos, _HISTORY_CHUNK)
+                        ts = history._timestamps[chunk][offset_idx]
+                        if 0 < ts < MIN_SYNCED_EPOCH:
+                            history._timestamps[chunk][offset_idx] = min(new_epoch, ts + offset)
+                            changed = True
+                elif isinstance(history, EventHistory):
+                    for idx in range(len(history)):
+                        ts, val = history[idx]
+                        if ts < MIN_SYNCED_EPOCH:
+                            pos = history._start + idx
+                            if pos >= history.maxlen: pos -= history.maxlen
+                            history._items[pos] = (min(new_epoch, ts + offset), val)
+                            changed = True
+                if item.last_update is not None and item.last_update < MIN_SYNCED_EPOCH:
+                    item.last_update = min(new_epoch, item.last_update + offset)
+                    changed = True
+                if changed:
+                    rebased += 1
+        return rebased
+
+    async def rebase_unsynced_timestamps_async(self, new_epoch: int, old_epoch: int) -> int:
+        async with self._history_lock:
+            return self._rebase_unsynced_timestamps(new_epoch, old_epoch)
 
     def latest_values(self):
         return {

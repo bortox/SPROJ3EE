@@ -117,14 +117,13 @@ class LCD:
     def expander_write(self, cmd):
         """Write byte to I2C expander"""
         self._i2c.writeto(self._addr, bytes([cmd | self._backlightval]))
-        time.sleep_us(100)  # Short delay
 
     def pulse_enable(self, data):
         """Pulse the enable bit to latch command"""
         self.expander_write(data | En)
-        time.sleep_us(500)  # Enable pulse width
+        time.sleep_us(5)
         self.expander_write(data & ~En)
-        time.sleep_us(100)  # Hold time
+        time.sleep_us(40)
 
     def send(self, cmd, mode=0):
         """Send command or data to LCD"""

@@ -30,17 +30,21 @@ STA_SSID = "LHtimesync"
 STA_PASSWORD = "00000000"
 
 # LIDAR / TABLE / IR / LCD
-TABLE_MAX_MM = const(2000)
+BOARD_SIDE_MM = const(600)
+BOARD_DIAG_MAX_MM = const(849)     # ceil(600 * sqrt(2))
+TABLE_MAX_MM = BOARD_DIAG_MAX_MM
+BOARD_EDGE_MARGIN_MM = const(45)    # >= 3 * SIM_LIDAR_STD_MM (24 mm) to reject wall noise
+LIDAR_CROSSTALK_MM = const(200)
 SHIP_WIDTH_MM = const(150)
 SHIP_MIN_WIDTH_MM = const(80)
-SHIP_MAX_WIDTH_MM = const(350)
+SHIP_MAX_WIDTH_MM = const(260)
 SCAN_MIN_DEG = const(0)
 SCAN_MAX_DEG = const(90)
-SCAN_STEP_DEG = const(2)  # 8 cm at 2 m subtends 2.29 deg; 2 deg leaves no blind gap
+SCAN_STEP_DEG = const(2)  # about 30 mm between samples at the board's diagonal edge
 RADAR_LOOP_MS = const(75)  # nominal 0-90 sweep = 45 intervals * 75 ms = 3.4 s
 
 IR_DEVICE_ID = const(0x01)
-IR_TOO_NEAR_MM = const(400)
+IR_TOO_NEAR_MM = const(300)
 IR_CMD_TOO_NEAR = const(0xFF)
 
 LCD_ROTATE_MS = const(3000)
@@ -60,5 +64,5 @@ SIM_LDR_AMP = 4000.0
 SIM_LDR_STD = 450.0
 
 SIM_LIDAR_STD_MM = 8.0
-SIM_BG_DIST_MM = 2200.0
+SIM_BG_DIST_MM = None
 SIM_SERVO_READBACK_STD = 0.2

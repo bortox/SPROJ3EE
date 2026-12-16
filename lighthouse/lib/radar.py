@@ -1,15 +1,23 @@
 import math
 
 from default_values import (
+    BOARD_EDGE_MARGIN_MM,
+    BOARD_SIDE_MM,
     IR_CMD_TOO_NEAR,
     IR_TOO_NEAR_MM,
+    LIDAR_CROSSTALK_MM,
     SCAN_MAX_DEG,
     SCAN_MIN_DEG,
     SCAN_STEP_DEG,
     SHIP_MAX_WIDTH_MM,
     SHIP_MIN_WIDTH_MM,
-    TABLE_MAX_MM,
 )
+
+
+def get_board_edge_dist_mm(angle_deg: float) -> float:
+    a = max(float(SCAN_MIN_DEG), min(float(SCAN_MAX_DEG), float(angle_deg)))
+    rad = math.radians(a)
+    return BOARD_SIDE_MM / max(math.cos(rad), math.sin(rad))
 
 
 class ShipDetector:
@@ -19,14 +27,20 @@ class ShipDetector:
 
     def __init__(self) -> None:
         self.sweep_scan = {}  # {angle_deg: dist_mm}
-        self.bins = [TABLE_MAX_MM] * (
-            max(1, int(round((SCAN_MAX_DEG - SCAN_MIN_DEG) / SCAN_STEP_DEG)) + 1)
-        )  # one bin per SCAN_STEP_DEG sweep position
+        n_bins = max(1, int(round((SCAN_MAX_DEG - SCAN_MIN_DEG) / SCAN_STEP_DEG)) + 1)
+        self.bins = [
+            int(round(get_board_edge_dist_mm(SCAN_MIN_DEG + i * SCAN_STEP_DEG)))
+            for i in range(n_bins)
+        ]
 
-    def ir_commands_for(self, dist_mm: int) -> list:
+    def _is_valid_target(self, dist_mm: int, angle_deg: float) -> bool:
+        return LIDAR_CROSSTALK_MM <= dist_mm < (
+            get_board_edge_dist_mm(angle_deg) - BOARD_EDGE_MARGIN_MM
+        )
+
+    def ir_commands_for(self, dist_mm: int, angle_deg: float = 0.0) -> list:
         """Return distance in cm (1..254), plus IR_CMD_TOO_NEAR if < IR_TOO_NEAR_MM."""
-        max_ship_dist_mm = TABLE_MAX_MM
-        if not (20 <= dist_mm < max_ship_dist_mm):
+        if not self._is_valid_target(dist_mm, angle_deg):
             return []
         dist_cm = min(254, max(1, round(dist_mm / 10)))
         cmds = [dist_cm]
@@ -40,7 +54,7 @@ class ShipDetector:
         self.sweep_scan[ang] = int(dist_mm)
         bin_idx = min(len(self.bins) - 1, max(0, int(round((ang - SCAN_MIN_DEG) / SCAN_STEP_DEG))))
         self.bins[bin_idx] = int(dist_mm)
-        return self.ir_commands_for(int(dist_mm))
+        return self.ir_commands_for(int(dist_mm), angle_deg)
 
     def detect_sweep(self) -> list:
         """Cluster contiguous foreground readings and filter by physical chord width."""
@@ -53,7 +67,7 @@ class ShipDetector:
         prev_d = None
         for ang in angles:
             d = self.sweep_scan[ang]
-            if 20 <= d < TABLE_MAX_MM:
+            if self._is_valid_target(d, ang):
                 if not cur or abs(d - prev_d) <= self.DEPTH_TOL_MM:
                     cur.append((ang, d))
                 else:
@@ -68,7 +82,7 @@ class ShipDetector:
         if cur:
             clusters.append(cur)
 
-        step = abs(angles[1] - angles[0]) if len(angles) > 1 else SCAN_STEP_DEG
+        step = SCAN_STEP_DEG
         ships = []
         for cl in clusters:
             # A sampled cluster can under-report its width by up to one sweep step.

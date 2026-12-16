@@ -7,6 +7,8 @@ from data import EventLog, Node, TrackedValue, now_epoch_s
 from default_values import (
     IR_CMD_TOO_NEAR,
     IR_DEVICE_ID,
+    IR_TOO_NEAR_MM,
+    LIDAR_CROSSTALK_MM,
     LH_LDR_MAX_VALUE,
     LH_LDR_MIN_VALUE,
     LH_RH_FOG_THRESHOLD,
@@ -33,10 +35,10 @@ from sim import (
 from vl53l0x import VL53L0X
 
 
-_HISTORY_FAST = 120000   # sampled every radar/emitter tick
-_HISTORY_SLOW = 40000    # sampled every environment/DAC poll
-_HISTORY_BOARD = 10000   # sampled every board/Wi-Fi poll
-_HISTORY_SWEEP = 20000   # one ship count per radar sweep
+_HISTORY_FAST = 12000
+_HISTORY_SLOW = 4000
+_HISTORY_BOARD = 2000
+_HISTORY_SWEEP = 2000
 _LIDAR_BUDGET_MIN = 20
 _LIDAR_BUDGET_MAX = 200
 _MANUAL_LIDAR_POLL_MS = 1000
@@ -84,10 +86,11 @@ RULES = (
     ("lighthouse_tower/env/humidity", "WARN", "FOG_RISK", "Humidity indicates fog risk",
      lambda rh: rh > LH_RH_FOG_THRESHOLD, lambda rh: rh < (LH_RH_FOG_THRESHOLD - 5),
      _fog_on, _fog_off),
-    ("comm_platform/radar/distance", "ERROR", "TOO_CLOSE", "Object closer than 400 mm",
-     lambda d: 20 <= d < 400, lambda d: d > 450, None, None),
-    ("comm_platform/radar/distance", "WARN", "RANGE_CROSSTALK", "Range below 20 mm floor",
-     lambda d: d < 20, lambda d: d >= 20, None, None),
+    ("comm_platform/radar/distance", "ERROR", "TOO_CLOSE", "Object closer than 300 mm",
+     lambda d: LIDAR_CROSSTALK_MM <= d < IR_TOO_NEAR_MM,
+     lambda d: d > (IR_TOO_NEAR_MM + 50), None, None),
+    ("comm_platform/radar/distance", "WARN", "RANGE_CROSSTALK", "Range below 200 mm floor",
+     lambda d: d < LIDAR_CROSSTALK_MM, lambda d: d >= LIDAR_CROSSTALK_MM, None, None),
     ("comm_platform/radar/ship_count", "WARN", "FLEET_COUNT_MISMATCH", "Expected 2 ships on table",
      lambda c: c != 2, lambda c: c == 2, None, None),
     ("user_interaction/wifi/active", "ERROR", "WIFI_AP_DOWN", "Wi-Fi AP is inactive",
@@ -127,6 +130,10 @@ class LighthouseSystem:
 
         self.root = Node("lighthouse")
         self._build_tree()
+        max_ts = self.root.recover_from_flash()
+        if not self._ntp_synced and max_ts > now_epoch_s():
+            from wifi import set_rtc_epoch
+            set_rtc_epoch(max_ts + 1)
         self._init_drivers()
         self._bind_rules()
         self._boot_log()
@@ -136,7 +143,7 @@ class LighthouseSystem:
         self.log = sys_n.add_value("log", EventLog(maxlen=60, label="System Log"))
         sys_n.add_value("active_faults", TrackedValue(initial=self.active_faults, maxlen=10, label="Active Faults", persist=False))
         self.sim_all_tv = sys_n.add_value("sim_all", TrackedValue(
-            initial=True, settable=True, on_set=self._set_sim_all, label="Demo Mode", role="operator",
+            initial=True, settable=True, on_set=self._set_sim_all, label="Demo Mode", role="operator", persist=False,
         ))
         self.auto_mode_tv = sys_n.add_value("auto_mode", TrackedValue(
             initial=True, settable=True, on_set=self._set_auto_mode, label="Automatic Mode", role="operator",
@@ -146,7 +153,7 @@ class LighthouseSystem:
         b_n.add_value("mcu_temp", TrackedValue(label="MCU Temp", unit="C", maxlen=_HISTORY_BOARD))
         b_n.add_value("ram_free", TrackedValue(label="Free RAM", unit="KB", maxlen=_HISTORY_BOARD))
         b_n.add_value("flash_free", TrackedValue(label="Free Flash", unit="KB", maxlen=_HISTORY_BOARD))
-        b_n.add_value("i2c_devices", EventLog(maxlen=10, label="I2C Devices"))
+        b_n.add_value("i2c_devices", EventLog(maxlen=10, label="I2C Devices", persist=False))
 
         tower = self.root.add_node(Node("lighthouse_tower"))
         self.env_node = tower.add_node(Node("env"))
@@ -154,7 +161,7 @@ class LighthouseSystem:
         self.env_node.add_value("humidity", TrackedValue(maxlen=_HISTORY_SLOW, label="Humidity", unit="%RH"))
         self.env_sim_tv = self.env_node.add_value("sim", TrackedValue(
             initial=True, settable=False, on_set=lambda v: self._on_sim_change("env", v),
-            label="Simulated", role="admin",
+            label="Simulated", role="admin", persist=False,
         ))
 
         self.emitter_node = tower.add_node(Node("emitter"))
@@ -173,7 +180,7 @@ class LighthouseSystem:
         self.emitter_node.add_value("backup_pwm_active", TrackedValue(initial=False, maxlen=250, label="Backup PWM", persist=False))
         self.em_sim_tv = self.emitter_node.add_value("sim", TrackedValue(
             initial=True, settable=False, on_set=lambda v: self._on_sim_change("emitter", v),
-            label="Simulated", role="admin",
+            label="Simulated", role="admin", persist=False,
         ))
 
         plat = self.root.add_node(Node("comm_platform"))
@@ -185,17 +192,17 @@ class LighthouseSystem:
         self.servo_node.add_value("backup_override", TrackedValue(
             initial=False, settable=True, on_set=self._set_servo_backup, label="Servo Backup",
         ))
-        self.servo_node.add_value("backup_enabled", TrackedValue(initial=False, label="Backup Active"))
+        self.servo_node.add_value("backup_enabled", TrackedValue(initial=False, label="Backup Active", persist=False))
         self.servo_sim_tv = self.servo_node.add_value("sim", TrackedValue(
             initial=True, settable=False, on_set=lambda v: self._on_sim_change("servo", v),
-            label="Simulated", role="admin",
+            label="Simulated", role="admin", persist=False,
         ))
 
         self.radar_node = plat.add_node(Node("radar"))
         self.radar_node.add_value("distance", TrackedValue(maxlen=_HISTORY_FAST, label="Range", unit="mm"))
         self.radar_node.add_value("lidar_angle", TrackedValue(initial=SCAN_MIN_DEG, label="Last LIDAR Angle", unit="deg"))
         self.radar_node.add_value("ship_count", TrackedValue(initial=0, maxlen=_HISTORY_SWEEP, label="Ships Detected"))
-        self.radar_node.add_value("ships", EventLog(maxlen=20, label="Detected Ships"))
+        self.radar_node.add_value("ships", EventLog(maxlen=20, label="Detected Ships", persist=False))
         self.radar_node.add_value("bins", TrackedValue(initial=list(self.detector.bins), maxlen=5, label="LIDAR Bins", persist=False))
         self.radar_node.add_value("timing_budget_ms", TrackedValue(
             initial=self._lidar_timing_ms, maxlen=100, settable=True,
@@ -211,11 +218,11 @@ class LighthouseSystem:
         ))
         self.radar_sim_tv = self.radar_node.add_value("sim", TrackedValue(
             initial=True, settable=False, on_set=lambda v: self._on_sim_change("radar", v),
-            label="Simulated", role="admin",
+            label="Simulated", role="admin", persist=False,
         ))
 
         self.ir_node = plat.add_node(Node("ir"))
-        self.ir_node.add_value("last_tx", EventLog(maxlen=20, label="Last IR Tx"))
+        self.ir_node.add_value("last_tx", EventLog(maxlen=20, label="Last IR Tx", persist=False))
         self.ir_node.add_value("last_device", TrackedValue(maxlen=20, label="Last IR Device"))
         self.ir_node.add_value("last_command", TrackedValue(maxlen=20, label="Last IR Command"))
         self.ir_node.add_value("ship_msg_count", TrackedValue(initial=0, maxlen=_HISTORY_SWEEP, label="Ship IR Msgs"))
@@ -226,7 +233,7 @@ class LighthouseSystem:
         ))
         self.ir_sim_tv = self.ir_node.add_value("sim", TrackedValue(
             initial=True, settable=False, on_set=lambda v: self._on_sim_change("ir", v),
-            label="Simulated", role="admin",
+            label="Simulated", role="admin", persist=False,
         ))
 
         ui_n = self.root.add_node(Node("user_interaction"))
@@ -235,15 +242,15 @@ class LighthouseSystem:
             initial="AUTO", settable=True, on_set=self._set_lcd_mode, label="LCD Mode",
         ))
         self.lcd_node.add_value("screen", TrackedValue(initial=["", "", "", ""], maxlen=1, label="LCD Screen", persist=False))
-        self.lcd_node.add_value("connected", TrackedValue(initial=False, label="LCD Connected"))
+        self.lcd_node.add_value("connected", TrackedValue(initial=False, label="LCD Connected", persist=False))
         self.lcd_node.add_value("backlight", TrackedValue(
             initial=True, settable=True, on_set=self._set_lcd_backlight, label="LCD Backlight",
         ))
 
         self.wifi_node = ui_n.add_node(Node("wifi"))
-        self.wifi_node.add_value("active", TrackedValue(initial=bool(self._ap), label="AP Active"))
-        self.wifi_node.add_value("clients", TrackedValue(initial=0, label="Wi-Fi Clients"))
-        self.wifi_node.add_value("ntp_synced", TrackedValue(initial=self._ntp_synced, label="NTP Synced"))
+        self.wifi_node.add_value("active", TrackedValue(initial=bool(self._ap), label="AP Active", persist=False))
+        self.wifi_node.add_value("clients", TrackedValue(initial=0, label="Wi-Fi Clients", persist=False))
+        self.wifi_node.add_value("ntp_synced", TrackedValue(initial=self._ntp_synced, label="NTP Synced", persist=False))
 
     def _init_drivers(self) -> None:
         i2c = self.board.i2c
@@ -285,6 +292,13 @@ class LighthouseSystem:
             self.fault("LCD_MISSING", True, "WARN", "20x4 LCD not detected on I2C", devs)
         self.lcd_node.values["connected"].update(lcd_hw is not None)
         self.lcd_ui = LcdController(lcd_hw)
+        for hw, tv in ((hw_cc2d, self.env_sim_tv), (hw_emitter, self.em_sim_tv),
+                       (hw_servo, self.servo_sim_tv), (hw_lidar, self.radar_sim_tv),
+                       (hw_ir, self.ir_sim_tv)):
+            if hw is None:
+                tv.update(True)
+        self.wifi_node.values["ntp_synced"].update(bool(self._ntp_synced))
+        self._sync_sim_all_flag()
 
     def _probe(self, devs, addr: int, factory, name: str):
         if addr not in devs:

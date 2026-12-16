@@ -281,20 +281,20 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 .radar-tile { display: block; padding: 10px 0 12px; }
 .radar-visual svg { display: block; width: 100%; height: auto; }
 .radar-svg { overflow: hidden; }
-.radar-beam { transform-origin: 400px 400px; transform-box: view-box; transition: transform 120ms linear; }
+.radar-beam { transform-origin: 400px 400px; transform-box: view-box; transition: transform 0.1s linear; will-change: transform; }
 .radar-angle-line { stroke: var(--lh-green-700); stroke-width: 5; stroke-linecap: butt; }
-.radar-range-line { stroke: var(--blue); stroke-width: 3; stroke-linecap: butt; transition: x2 120ms ease-in-out, y2 120ms ease-in-out; }
-.radar-range-marker { fill: var(--blue); transition: transform 120ms ease-in-out; }
+.radar-range-line { stroke: var(--blue); stroke-width: 3; stroke-linecap: butt; transition: x2 100ms ease-in-out, y2 100ms ease-in-out; }
+.radar-range-marker { fill: var(--blue); transition: transform 100ms ease-in-out; }
 .radar-range-marker.is-outside { fill: var(--ink); }
-.radar-range-label { transition: x 120ms ease-in-out, y 120ms ease-in-out; }
-.radar-ship { transition: transform 120ms ease-in-out; }
+.radar-range-label { transition: x 100ms ease-in-out, y 100ms ease-in-out; }
+.radar-ship { transition: transform 100ms ease-in-out; }
 .radar-svg text { font-family: var(--ui-font); fill: var(--muted); font-size: 11px; }
 .radar-svg .radar-ship-label { fill: var(--ink); font-weight: 700; font-size: 14px; paint-order: stroke; stroke: var(--radar-gap); stroke-width: 3px; stroke-linejoin: round; }
 .radar-svg .radar-num { fill: var(--radar-blue); font-weight: 700; font-size: 10.5px; }
 .radar-svg .radar-axis { fill: var(--ink); font-size: 11px; font-weight: 700; paint-order: stroke; stroke: var(--radar-gap); stroke-width: 3px; stroke-linejoin: round; }
 .radar-bins-head { margin: 8px 12px 0; color: var(--muted); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
 .radar-bins { display: flex; align-items: flex-end; gap: 3px; height: 30px; margin: 5px 12px 0; border-bottom: 1px solid var(--line); }
-.bin { flex: 1; min-height: 3px; background: var(--radar-blue); transition: height 120ms ease-in-out; }
+.bin { flex: 1; min-height: 3px; background: var(--radar-blue); transition: height 100ms ease-in-out; }
 .bin.hot { background: var(--radar-green); }
 
 .lcd-tile { display: block; padding: 12px 13px 13px; }
@@ -303,6 +303,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 .lcd-text { margin: 0; font-family: var(--lcd-font); font-size: 25px; font-weight: 400; line-height: 1.42; letter-spacing: 0.01em; white-space: pre; text-transform: uppercase; overflow: hidden; }
 
 .modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--overlay); }
+#authModal { z-index: 120; }
 .modal-panel {
   width: min(920px, 100%); max-height: calc(100vh - 40px); overflow: auto;
   background: var(--surface); border: 1px solid var(--line-strong); box-shadow: 0 18px 60px var(--shadow-modal);
@@ -314,12 +315,13 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 .modal-close:hover { color: var(--ink); border-color: var(--line-strong); }
 .history-heading { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .history-toolbar {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "tabs download" "custom custom";
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "tabs download clear" "custom custom custom";
   align-items: center; gap: 10px 12px; margin-bottom: 12px;
 }
 .history-toolbar > .range-tabs { grid-area: tabs; justify-self: start; }
 .history-toolbar > .download-btn { grid-area: download; justify-self: end; }
+.history-toolbar > #histClear { grid-area: clear; }
 .history-toolbar > .custom-range { grid-area: custom; justify-content: flex-end; }
 .range-tabs { display: flex; border: 1px solid var(--line); background: var(--surface-2); }
 .range-tab { padding: 7px 14px; border-left: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; }
@@ -514,6 +516,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
         <button id="histApply" class="apply-btn" type="button">Apply</button>
       </div>
       <a class="download-btn" href="/api/history/download" download><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"></use></svg>Download All History</a>
+      <button id="histClear" class="apply-btn" type="button">Clear History</button>
     </div>
     <div id="histChart" class="chart"></div>
   </section>
@@ -631,7 +634,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 
   var $ = function (id) { return document.getElementById(id); };
   var ROLE_RANK = { viewer: 0, operator: 1, admin: 2 };
-  var RANGES = [[1, "1m"], [5, "5m"], [15, "15m"], [60, "60m"], [0, "All"]];
+  var RANGES = [["ram", "RAM"], [1, "1m"], [5, "5m"], [15, "15m"], [60, "60m"], [0, "All"]];
   var SERVO_MAX_DEG = 90;
   var N = {
     system: "lighthouse/system",
@@ -660,6 +663,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
   var INTER_MEAS = path("radar", "inter_meas_ms");
   var SIGNAL_RATE = path("radar", "signal_rate_limit");
   var AUTO_MODE = path("system", "auto_mode");
+  var ACTIVE_FAULTS = path("system", "active_faults");
   var SIM_ALL = path("system", "sim_all");
   var LDR_LEVEL = path("emitter", "ldr_level");
   var IR_SEND = path("ir", "send");
@@ -726,17 +730,19 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
   var pollBusy = false;
   var pollQueued = false;
   var pollTimer = null;
+  var pollFails = 0;
   var pointerDown = false;
   var pendingPaths = {};
   var dirtyPaths = {};
   var toastTimer = null;
   var historyPath = "";
   var historyLabel = "";
-  var historyMins = 15;
+  var historyMins = "ram";
   var historyCustom = null;
   var historySeq = 0;
+  var historyAbort = null;
   var timeSyncAttempted = false;
-  var RADAR_POLL_MS = 120;
+  var RADAR_POLL_MS = 100;
   var liveRadar = null;
   var radarPollBusy = false;
   var radarPollTimer = null;
@@ -914,8 +920,13 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       '</h2></div><div class="tiles">' + inner + "</div></section>";
   }
 
-  var RADAR_RANGE_MM = 2000;
+  var RADAR_RANGE_MM = 600;
   var RADAR_GEO = { bx: 0, by: 0, size: 400, ox: 400, oy: 400 };
+
+  function boardEdgeMm(deg) {
+    var r = Math.max(0, Math.min(90, deg)) * Math.PI / 180;
+    return RADAR_RANGE_MM / Math.max(Math.cos(r), Math.sin(r));
+  }
 
   function radarPoint(theta, dist, g) {
     var a = Math.max(0, Math.min(90, Number(theta) || 0)) * Math.PI / 180;
@@ -1149,7 +1160,8 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
   }
 
   function updateFaults() {
-    var faults = (state && state.active_faults) || {};
+    var faultItem = get(ACTIVE_FAULTS);
+    var faults = (faultItem && faultItem.value) || {};
     var entries = Object.keys(faults).map(function (code) { return [code, faults[code]]; });
     entries.sort(function (a, b) {
       var pri = { ERROR: 0, WARN: 1 };
@@ -1320,7 +1332,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
           numAnchor = "start";
         }
         numY = Math.max(g.by + 13, numY);
-        refs.rangeLabel.textContent = (distance / 1000).toFixed(2) + " m";
+        refs.rangeLabel.textContent = (distance / 10).toFixed(1) + " cm";
         refs.rangeLabel.setAttribute("text-anchor", numAnchor);
         refs.rangeLabel.setAttribute("x", numX.toFixed(1));
         refs.rangeLabel.setAttribute("y", numY.toFixed(1));
@@ -1368,7 +1380,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       ly = Math.max(g.by + 12, Math.min(g.oy - 4, ly));
       parts.distance.setAttribute("x", (lx - sp.x).toFixed(1));
       parts.distance.setAttribute("y", (ly - sp.y).toFixed(1));
-      parts.distance.textContent = (dist / 1000).toFixed(2) + " m";
+      parts.distance.textContent = (dist / 10).toFixed(1) + " cm";
       var sw = Number(ship.width_mm);
       if (isFinite(sw) && sw > 0) {
         parts.width.style.display = "";
@@ -1394,17 +1406,23 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       }
       for (i = 0; i < bins.length; i++) {
         var d = Number(bins[i]);
-        var h = isFinite(d) ? Math.max(0, Math.min(100, (1 - d / RADAR_RANGE_MM) * 100)) : 0;
+        var binAngle = i * (90 / Math.max(1, bins.length - 1));
+        var edge = boardEdgeMm(binAngle);
+        var h = isFinite(d) ? Math.max(0, Math.min(100, (1 - d / edge) * 100)) : 0;
         var bar = bars.children[i];
         if (!bar) continue;
         bar.style.height = Math.max(2, h).toFixed(1) + "%";
-        bar.classList.toggle("hot", isFinite(d) && d < RADAR_RANGE_MM * 0.55);
+        bar.classList.toggle("hot", isFinite(d) && d >= 200 && d < (edge - 45));
       }
     }
   }
 
   async function pollRadar() {
     if (radarPollBusy) return;
+    if (document.hidden || !$("historyModal").hidden) {
+      radarPollTimer = setTimeout(pollRadar, 400);
+      return;
+    }
     radarPollBusy = true;
     try {
       var res = await fetchWithTimeout("/api/radar", {}, 1000);
@@ -1418,6 +1436,10 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       radarPollTimer = setTimeout(pollRadar, RADAR_POLL_MS);
     }
   }
+  function restartRadarPoll() {
+    clearTimeout(radarPollTimer);
+    pollRadar();
+  }
 
   function updateLcd() {
     var text = $("lcdText");
@@ -1429,11 +1451,11 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     if (screen) screen.classList.toggle("dim", !(isOn(get(LCD_BACKLIGHT) ? get(LCD_BACKLIGHT).value : true)));
   }
 
-  function chartLayout(start, end, height, yTitle) {
+  function chartLayout(start, end, height, yTitle, autoX) {
     var span = Math.max(1, end - start);
     return {
       height: height,
-      margin: { l: yTitle ? 76 : 16, r: 20, t: 16, b: 44 },
+      margin: { l: yTitle ? 76 : 16, r: 24, t: 28, b: 44 },
       paper_bgcolor: "rgba(0,0,0,0)",
       plot_bgcolor: "rgba(0,0,0,0)",
       colorway: ["#1a5a75", "#1e684a", "#845200", "#2c728e", "#9b322c"],
@@ -1447,16 +1469,16 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       dragmode: "zoom",
       xaxis: {
         type: "date",
-        range: [new Date(start * 1000), new Date(end * 1000)],
-        tickformat: span > 86400 ? "%m/%d %H:%M" : "%H:%M",
+        ...(autoX ? { autorange: true } : { range: [new Date(start * 1000), new Date(end * 1000)] }),
+        tickformat: span > 86400 ? "%y/%m/%d %H:%M" : "%H:%M",
         nticks: 6, showgrid: true, gridcolor: "#e1ebf0",
         zeroline: false, linecolor: "#c9d8e0", tickfont: { size: 11 }, automargin: true
       },
       yaxis: yTitle ? {
         title: { text: yTitle, font: { size: 12 } },
         gridcolor: "#e1ebf0", zeroline: false, linecolor: "#c9d8e0",
-        tickfont: { size: 11 }, automargin: true
-      } : { visible: false, automargin: true }
+        tickfont: { size: 11 }, automargin: true, autorange: true
+      } : { visible: false, automargin: true, autorange: true }
     };
   }
 
@@ -1552,7 +1574,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     return { scale: 1, label: unit };
   }
 
-  function buildNumericChart(items, it, start, end, height) {
+  function buildNumericChart(items, it, start, end, height, autoX) {
     var vals = [], times = [];
     for (var i = 0; i < items.length; i++) {
       var ts = Number(items[i][0]), v = Number(items[i][1]);
@@ -1579,11 +1601,12 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     var last = {
       type: "scatter", mode: "markers", x: [x[x.length - 1]], y: [y[y.length - 1]],
       marker: { color: "#12465d", size: 8, symbol: "square" },
+      cliponaxis: false,
       hoverinfo: "skip", showlegend: false
     };
     return {
       data: [line, last],
-      layout: chartLayout(start, end, height, yTitle)
+      layout: chartLayout(start, end, height, yTitle, autoX)
     };
   }
 
@@ -1591,7 +1614,12 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     var opts = options || {};
     if (typeof AbortController === "undefined") return fetch(url, Object.assign({ cache: "no-store" }, opts));
     var ctrl = new AbortController();
+    var externalSignal = opts.signal;
     var timer = setTimeout(function () { ctrl.abort(); }, ms || 5000);
+    if (externalSignal) {
+      if (externalSignal.aborted) ctrl.abort();
+      else externalSignal.addEventListener("abort", function () { ctrl.abort(); }, { once: true });
+    }
     try {
       return await fetch(url, Object.assign({ cache: "no-store" }, opts, { signal: ctrl.signal }));
     } finally {
@@ -1737,6 +1765,9 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     $("historyModal").hidden = true;
     syncModalLock();
     historySeq++;
+    abortHistoryRequest();
+    refreshSoon();
+    restartRadarPoll();
   }
   function openFaultDrawer() {
     $("faultBackdrop").hidden = false;
@@ -1781,28 +1812,32 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     $("histFrom").value = toDateTimeLocal(start);
     $("histTo").value = toDateTimeLocal(end);
   }
-  function historyWindow(items) {
-    var now = state && state.ts ? state.ts : Math.floor(Date.now() / 1000);
+  function historyWindow(items, serverTs) {
+    var now = serverTs || (state && state.ts) || Math.floor(Date.now() / 1000);
     if (historyCustom) return [historyCustom.from, historyCustom.to];
-    if (historyMins > 0) return [now - historyMins * 60, now];
+    if (typeof historyMins === "number" && historyMins > 0) return [now - historyMins * 60, items.length ? Math.max(now, Number(items[items.length - 1][0])) : now];
     if (items.length) {
       return [Number(items[0][0]), Math.max(now, Number(items[items.length - 1][0]))];
     }
     return [now - 60, now];
   }
-  function drawHistory(items) {
+  function drawHistory(items, serverTs) {
     var it = get(historyPath) || { label: historyLabel, name: historyLabel, unit: "" };
-    var win = historyWindow(items);
+    var win = historyWindow(items, serverTs);
     var start = win[0], end = win[1];
     if (!(end > start)) end = start + 1;
     var el = $("histChart");
-    if (!historyCustom && historyMins > 0) {
+    if (!historyCustom && typeof historyMins === "number" && historyMins > 0) {
       var now = state && state.ts ? state.ts : Math.floor(Date.now() / 1000);
       syncDateInputs(now - historyMins * 60, now);
-    } else if (!historyCustom && historyMins === 0 && items.length) {
+    } else if (!historyCustom && (historyMins === 0 || historyMins === "ram") && items.length) {
       syncDateInputs(start, end);
     }
     if (!items.length) {
+      if (!historyCustom) {
+        var emptyNow = state && state.ts ? state.ts : Math.floor(Date.now() / 1000);
+        syncDateInputs(emptyNow - 60, emptyNow);
+      }
       el.innerHTML = '<div class="chart-empty">—</div>';
       return;
     }
@@ -1811,37 +1846,47 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       var label = it.label || it.name;
       var trace = buildBoolTrace(items, start, end, label);
       if (!trace) { el.innerHTML = '<div class="chart-empty">—</div>'; return; }
-      var layout = chartLayout(start, end, window.innerWidth < 600 ? 230 : 280, null);
-      layout.margin = { l: 22, r: 18, t: 16, b: 40 };
+      var layout = chartLayout(start, end, window.innerWidth < 600 ? 230 : 280, null, !historyCustom && (historyMins === "ram" || historyMins === 0));
+      layout.margin = { l: 22, r: 24, t: 28, b: 40 };
       layout.bargap = 0.42;
       plotChart(el, [trace], layout, chartConfig(true));
     } else {
-      var chart = buildNumericChart(items, it, start, end, window.innerWidth < 600 ? 300 : 390);
+      var autoX = !historyCustom && (historyMins === "ram" || historyMins === 0);
+      var chart = buildNumericChart(items, it, start, end, window.innerWidth < 600 ? 300 : 390, autoX);
       if (!chart) { el.innerHTML = '<div class="chart-empty">—</div>'; return; }
       plotChart(el, chart.data, chart.layout, chartConfig(true));
     }
   }
   async function loadHistory() {
+    abortHistoryRequest();
     var seq = ++historySeq;
+    historyAbort = typeof AbortController !== "undefined" ? new AbortController() : null;
     var url = "/api/history?path=" + encodeURIComponent(historyPath);
     if (historyCustom) {
       url += "&from=" + encodeURIComponent(historyCustom.from) + "&to=" + encodeURIComponent(historyCustom.to);
+    } else if (historyMins === "ram") {
+      url += "&ram=1";
     } else {
       url += "&mins=" + historyMins;
     }
     $("histChart").innerHTML = "";
     try {
-      var res = await fetchWithTimeout(url);
+      var res = await fetchWithTimeout(url, { signal: historyAbort && historyAbort.signal }, !historyCustom && historyMins === "ram" ? 5000 : 20000);
       if (!res.ok) throw new Error("history");
       var data = await res.json();
       if (seq !== historySeq) return;
-      drawHistory(data.items || []);
+      drawHistory(data.items || [], data.ts);
     } catch (e) {
+      if (e.name === "AbortError") return;
       if (seq === historySeq) {
         $("histChart").innerHTML = '<div class="chart-empty">—</div>';
         showToast("History request failed");
       }
     }
+  }
+  function abortHistoryRequest() {
+    if (historyAbort) historyAbort.abort();
+    historyAbort = null;
   }
   function applyCustomRange() {
     var from = fromDateTimeLocal($("histFrom").value);
@@ -1859,11 +1904,11 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     if (!it || !isNumericLike(it)) return;
     historyPath = p;
     historyLabel = it.label || it.name;
-    historyMins = 15;
+    historyMins = "ram";
     historyCustom = null;
-    $("histTitle").textContent = historyLabel;
     var now = state && state.ts ? state.ts : Math.floor(Date.now() / 1000);
-    syncDateInputs(now - 15 * 60, now);
+    syncDateInputs(now - 60, now);
+    $("histTitle").textContent = historyLabel;
     renderRangeTabs();
     openHistoryModal();
     loadHistory();
@@ -1951,6 +1996,11 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
   }
 
   async function poll() {
+    if (document.hidden || !$("historyModal").hidden) {
+      clearTimeout(pollTimer);
+      pollTimer = setTimeout(poll, 1000);
+      return;
+    }
     if (pollBusy) { pollQueued = true; return; }
     pollBusy = true;
     try {
@@ -1958,10 +2008,12 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       if (!res.ok) throw new Error("state");
       var data = await res.json();
       buildFlatState(data);
+      pollFails = 0;
       setConnected(true);
       if (!dashboardReady) renderDashboard(); else updateDynamic();
     } catch (e) {
-      setConnected(false);
+      pollFails++;
+      if (pollFails >= 2) setConnected(false);
     } finally {
       pollBusy = false;
       clearTimeout(pollTimer);
@@ -2062,8 +2114,9 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       var b = e.target.closest("button[data-mins]");
       if (!b) return;
       historyCustom = null;
-      historyMins = Number(b.getAttribute("data-mins"));
-      if (historyMins > 0) {
+      var selectedRange = b.getAttribute("data-mins");
+      historyMins = selectedRange === "ram" ? "ram" : Number(selectedRange);
+      if (typeof historyMins === "number" && historyMins > 0) {
         var now = state && state.ts ? state.ts : Math.floor(Date.now() / 1000);
         syncDateInputs(now - historyMins * 60, now);
       }
@@ -2071,6 +2124,26 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       loadHistory();
     });
     $("histApply").addEventListener("click", applyCustomRange);
+    $("histClear").addEventListener("click", async function () {
+      try {
+        var res = await signedPost("/api/history/clear", {});
+        if (res.status === 401) {
+          await res.text();
+          clearAuth(true);
+          openAuthModal();
+          showToast("Unauthorized");
+          return;
+        }
+        if (!res.ok) {
+          showToast((await responseError(res)) || "Unable to clear history");
+          return;
+        }
+        showToast("History cleared");
+        loadHistory();
+      } catch (e) {
+        if (e.message !== "Sign in") showToast("Unable to clear history");
+      }
+    });
     [$("histFrom"), $("histTo")].forEach(function (input) {
       input.addEventListener("keydown", function (e) {
         if (e.key === "Enter") applyCustomRange();
@@ -2111,6 +2184,12 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
   async function init() {
     bind();
     updateAuthUi();
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) {
+        refreshSoon();
+        restartRadarPoll();
+      }
+    });
 
     // Preserve the existing shareable sign-in link format, if supplied.
     if (typeof location !== "undefined" && location.hash && location.hash.indexOf("user=") >= 0 &&
@@ -2128,6 +2207,9 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
           }
         } catch (e) {}
       }
+    }
+    if (!location.hash || location.hash === "#") {
+      try { history.replaceState(null, "", location.pathname + location.search + "#/"); } catch (e) {}
     }
     updateAuthUi();
     verifyStoredAuth();

@@ -18,6 +18,7 @@ from default_values import (
     SIM_TEMP_MEAN,
     SIM_TEMP_STD,
 )
+from radar import get_board_edge_dist_mm
 
 
 def fast_gauss(mu: float, sigma: float, lo=None, hi=None) -> float:
@@ -86,17 +87,22 @@ class SimWorld:
         self.servo_readback_std = SIM_SERVO_READBACK_STD
         self.ship_width_mm = float(SHIP_WIDTH_MM)
 
-        # Two default trajectories in the 90-deg sector left of the side-mounted tower.
+        # Two separated tracks stay inside the 600 mm square board.
         self.ship_paths = [
-            lambda t: (
-                -800.0 + 350.0 * math.cos(0.45 * t),
-                900.0 + 350.0 * math.sin(0.45 * t),
+            lambda t: self._polar_ship(
+                270.0 + 40.0 * math.sin(0.40 * t),
+                22.0 + 5.0 * math.sin(0.30 * t),
             ),
-            lambda t: (
-                -500.0 + 500.0 * math.sin(0.30 * t),
-                550.0 + 0.0015 * (-500.0 + 500.0 * math.sin(0.30 * t)) ** 2,
+            lambda t: self._polar_ship(
+                470.0 + 40.0 * math.cos(0.35 * t),
+                66.0 + 8.0 * math.cos(0.28 * t),
             ),
         ]
+
+    @staticmethod
+    def _polar_ship(radius, angle_deg):
+        angle = math.radians(angle_deg)
+        return -radius * math.cos(angle), radius * math.sin(angle)
 
     def elapsed_s(self) -> float:
         return time.ticks_diff(time.ticks_ms(), self._start_ms) / 1000.0
@@ -147,7 +153,8 @@ class SimVL53L0X:
         t = w.elapsed_s()
         beam_deg = w.servo_angle
         half_w = w.ship_width_mm * 0.5
-        best_dist = w.bg_dist_mm
+        best_dist = (get_board_edge_dist_mm(beam_deg) if w.bg_dist_mm is None
+                     else w.bg_dist_mm)
 
         for path_fn in w.ship_paths:
             x, y = path_fn(t)

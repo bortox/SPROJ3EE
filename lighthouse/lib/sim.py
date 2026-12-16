@@ -126,13 +126,17 @@ class SimVL53L0X:
     def __init__(self, world: SimWorld) -> None:
         self._world = world
         self._continuous = False
+        self.measurement_timing_budget_ms = 33.0
+        self.inter_measurement_period_ms = 0
+        self.signal_rate_limit = 0.25
 
     @property
     def data_ready(self) -> bool:
         return True
 
-    def start_continuous(self) -> None:
+    def start_continuous(self, period_ms: int = 0) -> None:
         self._continuous = True
+        self.inter_measurement_period_ms = int(period_ms)
 
     def stop_continuous(self) -> None:
         self._continuous = False

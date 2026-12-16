@@ -1,5 +1,6 @@
 import asyncio
 
+from default_values import RADAR_LOOP_MS
 from system import LighthouseSystem
 from web import start_web_server
 from wifi import create_network
@@ -24,7 +25,7 @@ async def _main() -> None:
     await start_web_server(sys, port=80)
 
     await asyncio.gather(
-        _loop(150, lambda: (sys.step_radar(), sys.poll_emitter()), sys, "radar_emitter"),
+        _loop(RADAR_LOOP_MS, lambda: (sys.tick_radar(), sys.poll_emitter()), sys, "radar_emitter"),
         _loop(250, lambda: (sys.poll_env(), sys.lcd_ui.render(sys)), sys, "env_lcd"),
         _loop(5000, sys.poll_board_and_wifi, sys, "board_wifi"),
         _loop(10000, sys.root.flush_all_async, sys, "flush_all", await_result=True),

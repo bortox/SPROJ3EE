@@ -5,6 +5,7 @@ from default_values import (
     IR_TOO_NEAR_MM,
     SCAN_MAX_DEG,
     SCAN_MIN_DEG,
+    SCAN_STEP_DEG,
     SHIP_MAX_WIDTH_MM,
     SHIP_MIN_WIDTH_MM,
     TABLE_MAX_MM,
@@ -18,11 +19,14 @@ class ShipDetector:
 
     def __init__(self) -> None:
         self.sweep_scan = {}  # {angle_deg: dist_mm}
-        self.bins = [TABLE_MAX_MM] * 18  # equal-angle bins for the 90-deg sweep
+        self.bins = [TABLE_MAX_MM] * (
+            max(1, int(round((SCAN_MAX_DEG - SCAN_MIN_DEG) / SCAN_STEP_DEG)) + 1)
+        )  # one bin per SCAN_STEP_DEG sweep position
 
     def ir_commands_for(self, dist_mm: int) -> list:
         """Return distance in cm (1..254), plus IR_CMD_TOO_NEAR if < IR_TOO_NEAR_MM."""
-        if not (20 <= dist_mm < TABLE_MAX_MM):
+        max_ship_dist_mm = TABLE_MAX_MM
+        if not (20 <= dist_mm < max_ship_dist_mm):
             return []
         dist_cm = min(254, max(1, round(dist_mm / 10)))
         cmds = [dist_cm]
@@ -34,8 +38,7 @@ class ShipDetector:
         """Store latest reading for angle_deg and return IR commands to transmit."""
         ang = int(round(angle_deg))
         self.sweep_scan[ang] = int(dist_mm)
-        span = max(1, SCAN_MAX_DEG - SCAN_MIN_DEG)
-        bin_idx = min(17, max(0, int((ang - SCAN_MIN_DEG) * 18 / span)))
+        bin_idx = min(len(self.bins) - 1, max(0, int(round((ang - SCAN_MIN_DEG) / SCAN_STEP_DEG))))
         self.bins[bin_idx] = int(dist_mm)
         return self.ir_commands_for(int(dist_mm))
 
@@ -65,10 +68,11 @@ class ShipDetector:
         if cur:
             clusters.append(cur)
 
-        step = abs(angles[1] - angles[0]) if len(angles) > 1 else 4
+        step = abs(angles[1] - angles[0]) if len(angles) > 1 else SCAN_STEP_DEG
         ships = []
         for cl in clusters:
-            span_deg = abs(cl[-1][0] - cl[0][0]) + step
+            # A sampled cluster can under-report its width by up to one sweep step.
+            span_deg = abs(cl[-1][0] - cl[0][0]) + (2 * step)
             min_d = min(d for _, d in cl)
             width_mm = 2.0 * min_d * math.tan(math.radians(span_deg * 0.5))
             if SHIP_MIN_WIDTH_MM <= width_mm <= SHIP_MAX_WIDTH_MM:

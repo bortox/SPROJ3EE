@@ -3,18 +3,6 @@ import time
 from default_values import (
     LCD_ERROR_MS,
     LCD_ROTATE_MS,
-    SCAN_MAX_DEG,
-    SCAN_MIN_DEG,
-    TABLE_MAX_MM,
-)
-
-# Custom 5x8 glyphs for 20x4 radar bars and sweep cursor
-_GLYPHS = (
-    (0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1F),  # 0: empty + floor
-    (0x00, 0x00, 0x00, 0x00, 0x00, 0x1F, 0x1F, 0x1F),  # 1: far bar
-    (0x00, 0x00, 0x00, 0x1F, 0x1F, 0x1F, 0x1F, 0x1F),  # 2: mid bar
-    (0x1F, 0x1F, 0x1F, 0x1F, 0x1F, 0x1F, 0x1F, 0x1F),  # 3: near/full bar
-    (0x04, 0x0E, 0x1F, 0x00, 0x00, 0x00, 0x00, 0x1F),  # 4: sweep cursor
 )
 
 
@@ -24,24 +12,55 @@ def _pad20(text: str) -> str:
     return text + (" " * (20 - len(text)))
 
 
-class LcdController:
-    """Buttonless 20x4 LCD UI with AUTO rotation, radar view, and fault blinking."""
+def _wrap20(text: str, line_count: int = 2) -> list:
+    """Word-wrap text into at most two 20-character LCD lines."""
+    words = str(text or "").split()
+    out = []
+    current = ""
+    for word in words:
+        if len(out) >= line_count:
+            break
+        if len(word) > 20:
+            if current:
+                out.append(current)
+                current = ""
+            while len(word) > 20 and len(out) < line_count:
+                out.append(word[:20])
+                word = word[20:]
+            if len(out) >= line_count:
+                break
+            current = word
+        elif not current:
+            current = word
+        elif len(current) + 1 + len(word) <= 20:
+            current = current + " " + word
+        else:
+            out.append(current)
+            current = word
+    if len(out) < line_count and current:
+        out.append(current)
+    while len(out) < line_count:
+        out.append("")
+    return [_pad20(item) for item in out[:line_count]]
 
-    MODES = ("AUTO", "RADAR", "VALUES", "ERRORS")
+
+class LcdController:
+    """Buttonless 20x4 LCD UI with AUTO rotation, LIDAR view, and fault blinking."""
+
+    MODES = ("AUTO", "LIDAR", "VALUES", "ERRORS")
 
     def __init__(self, lcd) -> None:
         self.lcd = lcd
         self.mode = "AUTO"
         self._cache = ["", "", "", ""]
-        self._next_row = 0
+        self.last_lines = ["", "", "", ""]
         self._phase_start_ms = time.ticks_ms()
         self._phase_idx = 0
-        if self.lcd is not None:
-            for idx, bitmap in enumerate(_GLYPHS):
-                self.lcd.create_char(idx, list(bitmap))
 
     def set_mode(self, mode: str) -> str:
         mode = str(mode).upper()
+        if mode == "RADAR":
+            mode = "LIDAR"
         if mode not in self.MODES:
             raise ValueError("Invalid LCD mode")
         self.mode = mode
@@ -71,36 +90,16 @@ class LcdController:
 
     def _render_radar(self, sys, badge: str) -> list:
         radar = sys.root.children["comm_platform"].children["radar"]
-        servo = sys.root.children["comm_platform"].children["servo"]
-        bins = radar.bins or [TABLE_MAX_MM] * 18
-        span = max(1, SCAN_MAX_DEG - SCAN_MIN_DEG)
-        cur_col = min(17, max(0, int((servo.angle - SCAN_MIN_DEG) * 18 / span)))
-
-        # Map each of the 18 sweep bins to height 0..3 across rows 0..2
-        rows = [[" "] * 20 for _ in range(3)]
-        for col, d in enumerate(bins[:18]):
-            level = 0
-            if 20 <= d < 500:
-                level = 3
-            elif 500 <= d < 1200:
-                level = 2
-            elif 1200 <= d < TABLE_MAX_MM:
-                level = 1
-
-            for r in range(3):
-                inv = 2 - r
-                if level > inv:
-                    rows[r][col] = chr(3)
-                elif level == inv and level > 0:
-                    rows[r][col] = chr(level)
-                elif r == 2:
-                    rows[r][col] = chr(4 if col == cur_col else 0)
-
-        lines = ["".join(r) for r in rows]
-        dist = radar.distance if radar.distance is not None else 0
-        sc = radar.ship_count if radar.ship_count is not None else 0
-        status = f"{int(servo.angle):03d}d {int(dist):04d}mm S:{sc}"
-        lines.append(self._with_badge(status, badge))
+        angles = list(radar.values["lidar_angle"].history.iter_tail(4))
+        distances = list(radar.values["distance"].history.iter_tail(4))
+        count = min(len(angles), len(distances))
+        lines = [_pad20("") for _ in range(4)]
+        for i in range(count):
+            angle = angles[len(angles) - count + i][1]
+            dist = distances[len(distances) - count + i][1]
+            text = f"{int(angle):03d}d {int(dist):4d}mm"
+            row = 4 - count + i
+            lines[row] = self._with_badge(text, badge) if row == 3 else _pad20(text)
         return lines
 
     def _render_values(self, sys, page: int, badge: str, blink_on: bool) -> list:
@@ -173,22 +172,21 @@ class LcdController:
         code = codes[cur_idx]
         f = active_faults[code]
         lvl = "ERR" if f["level"] == "ERROR" else "WRN"
+        msg_lines = _wrap20(str(f.get("msg", "")))
         return [
             _pad20(f"{lvl} [{cur_idx + 1}/{len(codes)}]"),
             _pad20(code),
-            _pad20(str(f["msg"])),
-            _pad20(f"val: {f['val']}"),
+            msg_lines[0],
+            msg_lines[1],
         ]
 
     def render(self, sys) -> None:
-        if self.lcd is None:
-            return
         now_ms = time.ticks_ms()
         blink_on = ((now_ms // 500) % 2) == 0
         af = sys.active_faults
         badge = self._fault_badge(af, blink_on)
 
-        if self.mode == "RADAR":
+        if self.mode in ("LIDAR", "RADAR"):
             lines = self._render_radar(sys, badge)
         elif self.mode == "ERRORS":
             if time.ticks_diff(now_ms, self._phase_start_ms) >= LCD_ERROR_MS:
@@ -200,7 +198,7 @@ class LcdController:
                 self._phase_start_ms = now_ms
                 self._phase_idx = (self._phase_idx + 1) % 3
             lines = self._render_values(sys, self._phase_idx, badge, blink_on)
-        else:  # AUTO: 0=Radar, 1..3=Values P1..P3, 4..=Active Faults
+        else:  # AUTO: 0=LIDAR, 1..3=Values P1..P3, 4..=Active Faults
             n_err = len(af)
             total_phases = 4 + n_err
             dur = 4000 if self._phase_idx == 0 else (LCD_ROTATE_MS if self._phase_idx < 4 else LCD_ERROR_MS)
@@ -214,8 +212,14 @@ class LcdController:
             else:
                 lines = self._render_errors(af, self._phase_idx - 4)
 
-        for i in range(4):
-            row = (self._next_row + i) % 4
+        self.last_lines = lines
+        try:
+            sys.lcd_node.values["screen"].update(lines)
+        except (AttributeError, KeyError):
+            pass
+        if self.lcd is None:
+            return
+        for row in range(4):
             text = lines[row]
             if text != self._cache[row]:
                 try:
@@ -224,5 +228,3 @@ class LcdController:
                     sys.fault("LCD_IO_ERROR", False, "ERROR", "", None)
                 except OSError:
                     sys.fault("LCD_IO_ERROR", True, "ERROR", "LCD write failed", row)
-                self._next_row = (row + 1) % 4
-                break  # Round-robin 1 dirty row per tick (~34 ms) to avoid starving rows 1..3

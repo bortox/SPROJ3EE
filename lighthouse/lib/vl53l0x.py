@@ -472,6 +472,15 @@ class VL53L0X:
             self._measurement_timing_budget_us = budget_us
 
     @property
+    def measurement_timing_budget_ms(self) -> float:
+        """The measurement timing budget in milliseconds."""
+        return self._measurement_timing_budget_us / 1000.0
+
+    @measurement_timing_budget_ms.setter
+    def measurement_timing_budget_ms(self, budget_ms: float) -> None:
+        self.measurement_timing_budget = int(round(float(budget_ms) * 1000))
+
+    @property
     def distance(self) -> float:
         """Perform a single reading of the range for an object in front of
         the sensor and return the distance in centimeters.
@@ -558,9 +567,9 @@ class VL53L0X:
         """For continuous mode manager, called at the end of `with` scope"""
         self.stop_continuous()
 
-    def start_continuous(self) -> None:
+    def start_continuous(self, period_ms: int = 0) -> None:
         """Perform a continuous reading of the range for an object in front of
-        the sensor.
+        the sensor. period_ms is the inter-measurement period, 0 for back-to-back.
         """
         # Adapted from startContinuous in pololu code at:
         #   https://github.com/pololu/vl53l0x-arduino/blob/master/VL53L0X.cpp
@@ -572,9 +581,17 @@ class VL53L0X:
             (0x00, 0x01),
             (0xFF, 0x00),
             (0x80, 0x00),
-            (_SYSRANGE_START, 0x02),
         ):
             self._write_u8(pair[0], pair[1])
+        period_ms = int(period_ms)
+        if not 0 <= period_ms <= 0xFFFF:
+            raise ValueError("period_ms must be 0..65535")
+        if period_ms:
+            self._write_u8(_SYSTEM_INTERMEASUREMENT_PERIOD, (period_ms >> 8) & 0xFF)
+            self._write_u8(_SYSTEM_INTERMEASUREMENT_PERIOD + 1, period_ms & 0xFF)
+            self._write_u8(_SYSRANGE_START, 0x04)  # timed continuous
+        else:
+            self._write_u8(_SYSRANGE_START, 0x02)  # back-to-back continuous
         start = time.ticks_ms()
         while (self._read_u8(_SYSRANGE_START) & 0x01) > 0:
             if self._timeout_expired(start):

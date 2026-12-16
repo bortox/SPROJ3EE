@@ -306,6 +306,14 @@ async def handle_client(reader, writer, sys) -> None:
                 "active_faults": sys.active_faults,
                 "ts": now_epoch_s(),
             }, "Cache-Control: no-store\r\n")
+        elif method == "GET" and path == "/api/radar":
+            radar = sys.root.children["comm_platform"].children["radar"]
+            await _send_json(writer, 200, {
+                "angle": radar.values["lidar_angle"].current,
+                "distance": radar.values["distance"].current,
+                "bins": radar.values["bins"].current,
+                "ships": radar.values["ships"].current or [],
+            }, "Cache-Control: no-store\r\n")
         elif method == "GET" and path == "/api/history":
             q = _parse_query(qs)
             target = q.get("path", "")

@@ -29,14 +29,15 @@ AP_PASSWORD = "light1234"
 STA_SSID = "LHtimesync"
 STA_PASSWORD = "00000000"
 
-# RADAR / TABLE / IR / LCD
+# LIDAR / TABLE / IR / LCD
 TABLE_MAX_MM = const(2000)
 SHIP_WIDTH_MM = const(150)
 SHIP_MIN_WIDTH_MM = const(80)
 SHIP_MAX_WIDTH_MM = const(350)
 SCAN_MIN_DEG = const(0)
 SCAN_MAX_DEG = const(90)
-SCAN_STEP_DEG = const(4)
+SCAN_STEP_DEG = const(2)  # 8 cm at 2 m subtends 2.29 deg; 2 deg leaves no blind gap
+RADAR_LOOP_MS = const(75)  # nominal 0-90 sweep = 45 intervals * 75 ms = 3.4 s
 
 IR_DEVICE_ID = const(0x01)
 IR_TOO_NEAR_MM = const(400)

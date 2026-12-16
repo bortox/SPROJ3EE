@@ -5,6 +5,7 @@ from board import Board
 from cc2d23 import CC2D23
 from data import EventLog, Node, TrackedValue, now_epoch_s
 from default_values import (
+    IR_CMD_TOO_NEAR,
     IR_DEVICE_ID,
     LH_LDR_MAX_VALUE,
     LH_LDR_MIN_VALUE,
@@ -12,6 +13,7 @@ from default_values import (
     SCAN_MAX_DEG,
     SCAN_MIN_DEG,
     SCAN_STEP_DEG,
+    SERVO_DEG_SPAN,
 )
 from i2c_lcd import LCD
 from ir import NEC
@@ -35,6 +37,10 @@ _HISTORY_FAST = 120000   # sampled every radar/emitter tick
 _HISTORY_SLOW = 40000    # sampled every environment/DAC poll
 _HISTORY_BOARD = 10000   # sampled every board/Wi-Fi poll
 _HISTORY_SWEEP = 20000   # one ship count per radar sweep
+_LIDAR_BUDGET_MIN = 20
+_LIDAR_BUDGET_MAX = 200
+_MANUAL_LIDAR_POLL_MS = 1000
+_LDR_LEVELS = ("Dark", "Medium Brightness", "Bright", "Very Bright")
 
 
 def find_tracker(root: Node, path: str):
@@ -114,6 +120,10 @@ class LighthouseSystem:
         self._scan_dir = 1
         self._ir_queue = []
         self._ir_last_ms = None
+        self._manual_lidar_last_ms = None
+        self._lidar_timing_ms = 33
+        self._lidar_inter_meas_ms = 0
+        self._lidar_signal_rate = 0.25
 
         self.root = Node("lighthouse")
         self._build_tree()
@@ -126,7 +136,10 @@ class LighthouseSystem:
         self.log = sys_n.add_value("log", EventLog(maxlen=60, label="System Log"))
         sys_n.add_value("active_faults", TrackedValue(initial=self.active_faults, maxlen=10, label="Active Faults", persist=False))
         self.sim_all_tv = sys_n.add_value("sim_all", TrackedValue(
-            initial=True, settable=True, on_set=self._set_sim_all, label="Simulate All", role="admin",
+            initial=True, settable=True, on_set=self._set_sim_all, label="Demo Mode", role="operator",
+        ))
+        self.auto_mode_tv = sys_n.add_value("auto_mode", TrackedValue(
+            initial=True, settable=True, on_set=self._set_auto_mode, label="Automatic Mode", role="operator",
         ))
 
         b_n = self.root.add_node(Node("board"))
@@ -146,6 +159,9 @@ class LighthouseSystem:
 
         self.emitter_node = tower.add_node(Node("emitter"))
         self.emitter_node.add_value("ldr", TrackedValue(maxlen=_HISTORY_FAST, label="Ambient Light", unit="raw"))
+        self.ldr_level_tv = self.emitter_node.add_value("ldr_level", TrackedValue(
+            initial=None, maxlen=30, label="LDR Brightness", persist=False,
+        ))
         self.emitter_node.add_value("led_main_ok", TrackedValue(maxlen=250, label="Main LED OK", persist=False))
         self.emitter_node.add_value("led_sec_ok", TrackedValue(maxlen=250, label="Secondary LED OK", persist=False))
         self.emitter_node.add_value("fog_override", TrackedValue(
@@ -177,10 +193,22 @@ class LighthouseSystem:
 
         self.radar_node = plat.add_node(Node("radar"))
         self.radar_node.add_value("distance", TrackedValue(maxlen=_HISTORY_FAST, label="Range", unit="mm"))
-        self.radar_node.add_value("lidar_angle", TrackedValue(initial=SCAN_MIN_DEG, label="Last Lidar Angle", unit="deg"))
+        self.radar_node.add_value("lidar_angle", TrackedValue(initial=SCAN_MIN_DEG, label="Last LIDAR Angle", unit="deg"))
         self.radar_node.add_value("ship_count", TrackedValue(initial=0, maxlen=_HISTORY_SWEEP, label="Ships Detected"))
         self.radar_node.add_value("ships", EventLog(maxlen=20, label="Detected Ships"))
-        self.radar_node.add_value("bins", TrackedValue(initial=[2000] * 18, maxlen=5, label="Radar Bins", persist=False))
+        self.radar_node.add_value("bins", TrackedValue(initial=list(self.detector.bins), maxlen=5, label="LIDAR Bins", persist=False))
+        self.radar_node.add_value("timing_budget_ms", TrackedValue(
+            initial=self._lidar_timing_ms, maxlen=100, settable=True,
+            on_set=self._set_lidar_timing, label="ToF Timing Budget", unit="ms", role="operator",
+        ))
+        self.radar_node.add_value("inter_meas_ms", TrackedValue(
+            initial=self._lidar_inter_meas_ms, maxlen=100, settable=True,
+            on_set=self._set_lidar_inter_meas, label="ToF Inter-Measurement", unit="ms", role="operator",
+        ))
+        self.radar_node.add_value("signal_rate_limit", TrackedValue(
+            initial=self._lidar_signal_rate, maxlen=100, settable=True,
+            on_set=self._set_lidar_signal_rate, label="ToF Signal Rate Limit", unit="MCPS", role="operator",
+        ))
         self.radar_sim_tv = self.radar_node.add_value("sim", TrackedValue(
             initial=True, settable=False, on_set=lambda v: self._on_sim_change("radar", v),
             label="Simulated", role="admin",
@@ -188,6 +216,14 @@ class LighthouseSystem:
 
         self.ir_node = plat.add_node(Node("ir"))
         self.ir_node.add_value("last_tx", EventLog(maxlen=20, label="Last IR Tx"))
+        self.ir_node.add_value("last_device", TrackedValue(maxlen=20, label="Last IR Device"))
+        self.ir_node.add_value("last_command", TrackedValue(maxlen=20, label="Last IR Command"))
+        self.ir_node.add_value("ship_msg_count", TrackedValue(initial=0, maxlen=_HISTORY_SWEEP, label="Ship IR Msgs"))
+        self.ir_node.add_value("too_close_count", TrackedValue(initial=0, maxlen=_HISTORY_SWEEP, label="Too Close IR Msgs"))
+        self.ir_node.add_value("send", TrackedValue(
+            initial=None, maxlen=3, settable=True, on_set=self._set_ir_send, label="Send IR",
+            role="operator", persist=False,
+        ))
         self.ir_sim_tv = self.ir_node.add_value("sim", TrackedValue(
             initial=True, settable=False, on_set=lambda v: self._on_sim_change("ir", v),
             label="Simulated", role="admin",
@@ -198,6 +234,7 @@ class LighthouseSystem:
         self.lcd_node.add_value("mode", TrackedValue(
             initial="AUTO", settable=True, on_set=self._set_lcd_mode, label="LCD Mode",
         ))
+        self.lcd_node.add_value("screen", TrackedValue(initial=["", "", "", ""], maxlen=1, label="LCD Screen", persist=False))
         self.lcd_node.add_value("connected", TrackedValue(initial=False, label="LCD Connected"))
         self.lcd_node.add_value("backlight", TrackedValue(
             initial=True, settable=True, on_set=self._set_lcd_backlight, label="LCD Backlight",
@@ -261,7 +298,9 @@ class LighthouseSystem:
 
     def _start_lidar(self, i2c):
         dev = VL53L0X(i2c)
-        dev.start_continuous()
+        dev.measurement_timing_budget_ms = self._lidar_timing_ms
+        dev.signal_rate_limit = self._lidar_signal_rate
+        dev.start_continuous(period_ms=self._lidar_inter_meas_ms)
         return dev
 
     def _bind_rules(self) -> None:
@@ -337,6 +376,106 @@ class LighthouseSystem:
                 tv.update(en)
         return en
 
+    def _set_auto_mode(self, value) -> bool:
+        en = bool(value)
+        if en == bool(self.auto_mode_tv.current):
+            return en
+        self.detector.sweep_scan.clear()
+        self._ir_queue.clear()
+        if en:
+            angle = float(self.servo_node.angle or 0)
+            self._scan_angle = int(round(max(SCAN_MIN_DEG, min(SCAN_MAX_DEG, angle))))
+            if self._scan_angle >= SCAN_MAX_DEG:
+                self._scan_dir = -1
+            elif self._scan_angle <= SCAN_MIN_DEG:
+                self._scan_dir = 1
+        else:
+            self._manual_lidar_last_ms = None
+        return en
+
+    @staticmethod
+    def _ldr_level(ldr) -> str:
+        if ldr < 10000:
+            return _LDR_LEVELS[0]
+        if ldr < 24000:
+            return _LDR_LEVELS[1]
+        if ldr < 44000:
+            return _LDR_LEVELS[2]
+        return _LDR_LEVELS[3]
+
+    def _set_lidar_timing(self, value) -> int:
+        try:
+            ms = int(value)
+        except (TypeError, ValueError):
+            ms = self._lidar_timing_ms
+        ms = max(_LIDAR_BUDGET_MIN, min(_LIDAR_BUDGET_MAX, ms))
+        old = self._lidar_timing_ms
+        hw = self.vl53._hw
+        if hw is not None:
+            try:
+                if hasattr(hw, "measurement_timing_budget_ms"):
+                    hw.measurement_timing_budget_ms = ms
+                else:
+                    hw.measurement_timing_budget = ms * 1000
+            except (OSError, RuntimeError, AttributeError, ValueError, AssertionError) as exc:
+                self.fault("VL53L0X_TIMING_FAIL", True, "ERROR", str(exc), ms)
+                return old
+        self._lidar_timing_ms = ms
+        self.fault("VL53L0X_TIMING_FAIL", False, "ERROR", "", ms)
+        return ms
+
+    def _set_lidar_inter_meas(self, value) -> int:
+        try:
+            ms = max(0, int(value))
+        except (TypeError, ValueError):
+            ms = 0
+        ms = min(ms, 0xFFFF)
+        old = self._lidar_inter_meas_ms
+        hw = self.vl53._hw
+        if hw is not None:
+            try:
+                hw.stop_continuous()
+                hw.start_continuous(period_ms=ms)
+            except (OSError, RuntimeError, AttributeError, ValueError) as exc:
+                self.fault("VL53L0X_TIMING_FAIL", True, "ERROR", str(exc), ms)
+                return old
+        self._lidar_inter_meas_ms = ms
+        self.fault("VL53L0X_TIMING_FAIL", False, "ERROR", "", ms)
+        return ms
+
+    def _set_lidar_signal_rate(self, value) -> float:
+        try:
+            rate = float(value)
+        except (TypeError, ValueError):
+            rate = self._lidar_signal_rate
+        rate = max(0.0, min(511.99, rate))
+        old = self._lidar_signal_rate
+        hw = self.vl53._hw
+        if hw is not None:
+            try:
+                hw.signal_rate_limit = rate
+            except (OSError, RuntimeError, AttributeError, ValueError, AssertionError) as exc:
+                self.fault("VL53L0X_TIMING_FAIL", True, "ERROR", str(exc), rate)
+                return old
+        self._lidar_signal_rate = rate
+        self.fault("VL53L0X_TIMING_FAIL", False, "ERROR", "", rate)
+        return rate
+
+    def _set_ir_send(self, value):
+        if self.auto_mode_tv.current:
+            raise RuntimeError("Manual mode required")
+        if not isinstance(value, dict):
+            raise ValueError("IR device and address required")
+        try:
+            device = int(value.get("device"))
+            address = int(value.get("address", value.get("command")))
+        except (TypeError, ValueError):
+            raise ValueError("IR device and address must be integers")
+        if not 0 <= device <= 0xFF or not 0 <= address <= 0xFF:
+            raise ValueError("IR device and address must be 0..255")
+        self.send_ir(device, address, self.radar_node.distance or 0, self.servo_node.angle or 0)
+        return {"device": device, "address": address}
+
     def _set_fog_override(self, value) -> bool:
         en = bool(value)
         self.emitter.set_fog_override(en)
@@ -360,13 +499,15 @@ class LighthouseSystem:
 
     def _set_servo_angle(self, value) -> float:
         req = float(value)
-        clamped = max(0.0, min(180.0, req))
+        clamped = max(0.0, min(float(SERVO_DEG_SPAN), req))
         self.world.servo_angle = clamped
+        self._scan_angle = clamped
         try:
             clamped = self.servo.set_angle(req)
             self.fault("SERVO_DAC_WRITE", False, "ERROR", "", None)
             if clamped != req:
-                self._log("WARN", "SERVO_ANGLE_CLAMPED", "Servo angle clamped 0..180", req)
+                self._log("WARN", "SERVO_ANGLE_CLAMPED",
+                          f"Servo angle clamped 0..{int(SERVO_DEG_SPAN)}", req)
             return clamped
         except OSError as exc:
             self.fault("SERVO_DAC_WRITE", True, "ERROR", str(exc), req)
@@ -378,7 +519,9 @@ class LighthouseSystem:
             return clamped
 
     def _set_lcd_mode(self, value) -> str:
-        return self.lcd_ui.set_mode(str(value))
+        mode = self.lcd_ui.set_mode(str(value))
+        self.lcd_ui.render(self)
+        return mode
 
     def _set_lcd_backlight(self, value) -> bool:
         en = bool(value)
@@ -389,22 +532,18 @@ class LighthouseSystem:
                 self.fault("LCD_IO_ERROR", True, "ERROR", str(exc), en)
         return en
 
-    def step_radar(self) -> None:
-        """Pipelined 150 ms step: read previous angle's range -> queue IR -> move servo."""
-        self.drain_ir_queue()
-        prev_ang = self._scan_angle
+    def _read_lidar(self, angle):
         try:
             dist = int(self.vl53.range)
             self.fault("VL53L0X_FAIL", False, "ERROR", "", None)
-            self.radar_node.values["lidar_angle"].update(prev_ang)
+            self.radar_node.values["lidar_angle"].update(angle)
             self.radar_node.values["distance"].update(dist)
-            for cmd in self.detector.record_step(prev_ang, dist):
-                self.send_ir(IR_DEVICE_ID, cmd, dist, prev_ang)
-            self.radar_node.values["bins"].update(list(self.detector.bins))
+            return dist
         except (OSError, RuntimeError) as exc:
-            self.detector.sweep_scan.pop(prev_ang, None)
-            self.fault("VL53L0X_FAIL", True, "ERROR", str(exc), prev_ang)
+            self.fault("VL53L0X_FAIL", True, "ERROR", str(exc), angle)
+            return None
 
+    def _advance_sweep(self, prev_ang) -> None:
         if (self._scan_dir == 1 and prev_ang >= SCAN_MAX_DEG) or (
             self._scan_dir == -1 and prev_ang <= SCAN_MIN_DEG
         ):
@@ -414,6 +553,45 @@ class LighthouseSystem:
         next_ang = max(SCAN_MIN_DEG, min(SCAN_MAX_DEG, prev_ang + (self._scan_dir * SCAN_STEP_DEG)))
         self._scan_angle = next_ang
         self.servo_node.angle = next_ang
+
+    def step_radar(self) -> None:
+        """Read/move the sweep, holding the servo while queued IR commands remain."""
+        was_pending = bool(self._ir_queue)
+        self.drain_ir_queue()
+        if self._ir_queue:
+            return
+        prev_ang = self._scan_angle
+        if was_pending:
+            self._advance_sweep(prev_ang)
+            return
+        dist = self._read_lidar(prev_ang)
+        if dist is None:
+            self.detector.sweep_scan.pop(prev_ang, None)
+        else:
+            for cmd in self.detector.record_step(prev_ang, dist):
+                self.send_ir(IR_DEVICE_ID, cmd, dist, prev_ang)
+            self.radar_node.values["bins"].update(list(self.detector.bins))
+        if self._ir_queue:
+            return
+        self._advance_sweep(prev_ang)
+
+    def tick_radar(self) -> None:
+        """Run the automatic sweep, or the slower manual-mode lidar poll."""
+        if self.auto_mode_tv.current:
+            self.step_radar()
+            return
+        self.drain_ir_queue()
+        now_ms = time.ticks_ms()
+        last = self._manual_lidar_last_ms
+        if last is not None and time.ticks_diff(now_ms, last) < _MANUAL_LIDAR_POLL_MS:
+            return
+        self._manual_lidar_last_ms = now_ms
+        self.poll_lidar_manual()
+
+    def poll_lidar_manual(self) -> None:
+        angle = float(self.servo_node.angle or 0)
+        if self._read_lidar(angle) is None:
+            self.detector.sweep_scan.pop(int(angle), None)
 
     def _finish_sweep(self) -> None:
         ships = self.detector.detect_sweep()
@@ -438,6 +616,11 @@ class LighthouseSystem:
         try:
             self.ir.send(device_id, command)
             self.fault("IR_TX_FAIL", False, "ERROR", "", None)
+            counter = ("too_close_count" if command == IR_CMD_TOO_NEAR else "ship_msg_count")
+            counter_tv = self.ir_node.values[counter]
+            counter_tv.update(counter_tv.current + 1)
+            self.ir_node.values["last_device"].update(device_id)
+            self.ir_node.values["last_command"].update(command)
             self.ir_node.values["last_tx"].update({
                 "dev": device_id, "cmd": command, "dist_mm": dist_mm, "angle": angle,
             })
@@ -448,6 +631,7 @@ class LighthouseSystem:
         ldr, (main_ok, sec_ok), pwm_active = self.emitter.update()
         em = self.emitter_node
         em.values["ldr"].update(ldr)
+        self.ldr_level_tv.update(self._ldr_level(ldr))
         em.values["led_main_ok"].update(main_ok)
         em.values["led_sec_ok"].update(sec_ok)
         em.values["backup_pwm_active"].update(pwm_active)

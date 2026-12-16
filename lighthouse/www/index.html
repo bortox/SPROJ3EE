@@ -30,37 +30,85 @@
   font-display: swap;
 }
 :root {
-  --bg: #edf1f5;
+  /* Lighthouse palette: ocean blue + sea-glass green on sail-white surfaces.
+     Blue = actions/information, green = active/healthy, lamp amber = warnings
+     and overrides, signal red = errors, blue-gray = hierarchy. The text pairs
+     below meet WCAG AA on white. */
+  --lh-blue-50: #eff7fa;
+  --lh-blue-100: #d7eaf2;
+  --lh-blue-200: #b4d7e4;
+  --lh-blue-300: #7fb9cd;
+  --lh-blue-400: #4c91ae;
+  --lh-blue-500: #2c728e;
+  --lh-blue-600: #1a5a75;
+  --lh-blue-700: #12465d;
+  --lh-blue-800: #0c3447;
+  --lh-blue-900: #082636;
+  --lh-green-50: #eff8f2;
+  --lh-green-100: #d8ede0;
+  --lh-green-200: #b4dfc6;
+  --lh-green-300: #7cc49e;
+  --lh-green-400: #4a9f79;
+  --lh-green-500: #2c7f5d;
+  --lh-green-600: #1e684a;
+  --lh-green-700: #16533a;
+  --lh-green-800: #103e2b;
+  --lh-lamp-50: #fff8e5;
+  --lh-lamp-100: #ffebc0;
+  --lh-lamp-300: #dab257;
+  --lh-lamp-600: #845200;
+  --lh-lamp-700: #6a4100;
+  --lh-red-50: #fcf0ee;
+  --lh-red-100: #f8deda;
+  --lh-red-300: #df8d85;
+  --lh-red-600: #9b322c;
+  --lh-red-700: #76241f;
+  --white: #ffffff;
+  --bg: #f2f7f9;
   --surface: #ffffff;
-  --surface-2: #f5f8fb;
-  --line: #cfd7e1;
-  --line-2: #e2e8ef;
-  --line-strong: #aeb9c8;
-  --ink: #162231;
-  --muted: #5d6c7d;
-  --blue: #1f5f99;
-  --blue-soft: #e3ecf5;
-  --cyan: #1f5f99;
-  --cyan-soft: #e3ecf5;
-  --amber: #ad302c;
-  --amber-soft: #f7e6e4;
-  --green: #1f5f99;
-  --green-soft: #e3ecf5;
-  --violet: #5d6875;
-  --violet-soft: #ebeff2;
-  --red: #ad302c;
-  --red-soft: #f7e6e4;
-  --orange: #ad302c;
-  --orange-soft: #f7e6e4;
-  --gray: #5d6875;
-  --gray-soft: #ebeff2;
-  --radar-green: #2c7f50;
-  --radar-green-soft: #e1f0e7;
-  --radar-blue: #1f5f99;
-  --radar-gray: #6b7784;
+  --surface-2: #edf4f7;
+  --surface-3: #e3eef2;
+  --line: #c9d8e0;
+  --line-2: #e1ebf0;
+  --line-strong: #6e8a9b;
+  --ink: #102c3a;
+  --muted: #4f6776;
+  --blue: var(--lh-blue-600);
+  --blue-soft: var(--lh-blue-50);
+  --blue-line: var(--lh-blue-200);
+  --cyan: var(--lh-blue-500);
+  --cyan-soft: var(--lh-blue-50);
+  --amber: var(--lh-lamp-600);
+  --amber-soft: var(--lh-lamp-50);
+  --amber-line: var(--lh-lamp-300);
+  --green: var(--lh-green-600);
+  --green-soft: var(--lh-green-50);
+  --green-line: var(--lh-green-200);
+  --red: var(--lh-red-600);
+  --red-soft: var(--lh-red-50);
+  --red-line: var(--lh-red-300);
+  --violet: var(--muted);
+  --violet-soft: var(--surface-2);
+  --orange: var(--amber);
+  --orange-soft: var(--amber-soft);
+  --gray: var(--muted);
+  --gray-soft: var(--surface-2);
+  --radar-green: var(--lh-green-500);
+  --radar-green-soft: var(--lh-green-50);
+  --radar-blue: var(--lh-blue-500);
+  --radar-gray: var(--muted);
+  --radar-cell-blue: #d5e9f3;
+  --radar-cell-green: #d4ebde;
+  --radar-cell-gray: #dee7ec;
+  --radar-gap: #ffffff;
+  --overlay: rgba(8, 38, 54, 0.42);
+  --overlay-soft: rgba(8, 38, 54, 0.28);
+  --shadow-soft: rgba(7, 31, 44, 0.12);
+  --shadow-modal: rgba(7, 31, 44, 0.24);
   --ui-font: "Liberation Sans", Arial, sans-serif;
   --lcd-font: "LighthouseLCD", "Courier New", monospace;
 }
+@property --pct { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 * { box-sizing: border-box; }
 html { color-scheme: light; }
 body {
@@ -86,15 +134,15 @@ a { color: inherit; }
   z-index: 50;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
-  height: 60px;
-  padding: 0 26px;
+  min-height: 60px;
+  padding: 10px 26px;
+  row-gap: 8px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand-mark { width: 34px; height: 34px; display: grid; place-items: center; background: var(--amber); color: #fff; }
-.brand-mark .ico { width: 22px; height: 22px; stroke-width: 1.9; }
 .brand-name { font-size: 18px; font-weight: 720; letter-spacing: -0.01em; }
 .appbar-right { margin-left: auto; display: flex; align-items: center; gap: 9px; min-width: 0; }
 .fault-chip {
@@ -102,21 +150,19 @@ a { color: inherit; }
   border: 1px solid var(--line); background: var(--surface); font-size: 12px; font-weight: 600;
   max-width: 270px;
 }
-.fault-chip .ico { width: 15px; height: 15px; }
 .fault-chip .fault-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fault-chip .fault-count { flex: none; min-width: 20px; padding: 1px 5px; border: 1px solid var(--line); font-size: 11px; font-weight: 700; text-align: center; }
-.fault-chip.warn { border-color: #d9aaa7; background: var(--red-soft); color: var(--red); }
-.fault-chip.error { border-color: #b86763; background: #f4d8d5; color: #79201d; }
-.fault-chip.ok { border-color: #9ab5cf; background: var(--blue-soft); color: var(--blue); }
+.fault-chip.warn { border-color: var(--amber-line); background: var(--amber-soft); color: var(--amber); }
+.fault-chip.error { border-color: var(--red-line); background: var(--red-soft); color: var(--lh-red-700); }
+.fault-chip.ok { border-color: var(--green-line); background: var(--green-soft); color: var(--green); }
 .conn { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.conn-dot { width: 8px; height: 8px; background: var(--blue); box-shadow: 0 0 0 2px #e3ecf5; }
+.conn-dot { width: 8px; height: 8px; background: var(--green); box-shadow: 0 0 0 2px var(--green-soft); }
 .conn.offline { color: var(--red); }
-.conn.offline .conn-dot { background: var(--red); box-shadow: 0 0 0 2px #fbe6e4; }
+.conn.offline .conn-dot { background: var(--red); box-shadow: 0 0 0 2px var(--red-soft); }
 .account-btn {
   display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px;
   border: 1px solid var(--line); background: var(--surface); font-size: 12px; font-weight: 600; white-space: nowrap;
 }
-.account-btn .ico { width: 15px; height: 15px; }
 .account-btn:hover { border-color: var(--line-strong); }
 .account-name { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
 .role-tag { font-size: 10px; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
@@ -124,19 +170,23 @@ a { color: inherit; }
 main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 .summary { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; margin: 0 0 22px; }
 .summary-chip {
-  display: inline-flex; align-items: center; gap: 9px; height: 42px; padding: 0 13px 0 7px;
+  display: inline-flex; align-items: center; gap: 9px; height: 42px; padding: 0 13px;
   border: 1px solid var(--line); background: var(--surface); font-size: 12px; color: var(--muted); white-space: nowrap;
 }
 .summary-chip:hover { border-color: var(--line-strong); }
-.summary-ico { width: 28px; height: 28px; display: grid; place-items: center; }
-.summary-ico .ico { width: 18px; height: 18px; }
 .summary-chip .summary-name { color: var(--muted); }
 .summary-chip b { color: var(--ink); font-weight: 650; }
+.summary-state { background: var(--surface-2); }
+.summary-state.is-on { border-color: var(--green-line); background: var(--green-soft); }
+.summary-state.is-on b { color: var(--green); }
 
 .dashboard { column-count: 3; column-gap: 26px; column-fill: balance; }
 .section { break-inside: avoid; page-break-inside: avoid; margin: 0 0 24px; }
+.operator-section { column-span: all; }
+.operator-section .tiles { display: flex; flex-wrap: wrap; align-items: stretch; }
+.operator-section .tile { flex: 1 1 190px; }
+.operator-section .angle-tile, .operator-section .manual-tile { flex: 2 1 360px; }
 .section-head { display: flex; align-items: center; gap: 8px; margin: 0 0 11px 1px; }
-.section-head .ico { width: 21px; height: 21px; color: #2b3a4c; stroke-width: 1.75; }
 .section-head h2 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -0.02em; }
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; align-items: start; }
 .tile {
@@ -145,60 +195,63 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 }
 .tile.span2 { grid-column: 1 / -1; }
 .tile.has-history { cursor: pointer; }
-.tile.has-history:hover { border-color: var(--line-strong); background: #fcfdff; }
+.tile.has-history:hover { border-color: var(--line-strong); background: var(--blue-soft); }
 .tile-icon { width: 36px; height: 36px; display: grid; place-items: center; flex: none; }
 .tile-icon .ico { width: 20px; height: 20px; }
 .tint-blue, .tint-cyan { color: var(--blue); background: var(--blue-soft); }
-.tint-red, .tint-amber, .tint-orange { color: var(--red); background: var(--red-soft); }
-.tint-violet, .tint-slate { color: var(--gray); background: var(--gray-soft); }
-.tint-green { color: var(--radar-green); background: var(--radar-green-soft); }
+.tint-red { color: var(--red); background: var(--red-soft); }
+.tint-amber, .tint-orange { color: var(--amber); background: var(--amber-soft); }
+.tint-violet, .tint-slate, .tint-gray { color: var(--gray); background: var(--gray-soft); }
+.tint-green { color: var(--green); background: var(--green-soft); }
 .tile-content { flex: 1; min-width: 0; }
 .tile-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 5px; min-height: 20px; }
 .tile-name { font-size: 13.5px; font-weight: 650; line-height: 1.22; letter-spacing: -0.005em; overflow-wrap: anywhere; }
 .tile-value {
-  margin-top: 3px; color: var(--muted); font-size: 12.5px; line-height: 1.25;
+  margin-top: 3px; color: var(--ink); font-size: 12.5px; line-height: 1.25; font-weight: 600;
   overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
 }
 .tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px; }
 .tile-foot .tile-value { margin-top: 0; }
-.tile-value.is-on { color: var(--blue); }
+.tile-number-foot { justify-content: flex-end; gap: 5px; }
+.tile-unit { color: var(--muted); font-size: 11px; font-weight: 600; }
+.tile-value.is-on { color: var(--green); }
 .tile-actions { display: flex; align-items: center; gap: 5px; flex: none; }
-.tile-history { width: 20px; height: 20px; display: grid; place-items: center; color: #8392a3; }
+.tile-history { width: 20px; height: 20px; display: grid; place-items: center; color: var(--muted); }
 .tile-history:hover { color: var(--blue); }
 .tile-history .ico { width: 14px; height: 14px; }
 
 .switch { position: relative; display: inline-block; width: 46px; height: 25px; flex: none; }
 .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 2; cursor: pointer; }
-.switch-ui { position: absolute; inset: 0; background: #cbd5df; border: 1px solid #a5b2c1; }
+.switch-ui { position: absolute; inset: 0; background: var(--line); border: 0; transition: background-color 0.18s ease; }
 .switch-ui::after {
-  content: ""; position: absolute; width: 17px; height: 17px; left: 3px; top: 3px;
-  background: #fff; border: 1px solid #8c9bae; transition: transform 0.12s ease;
+  content: ""; position: absolute; width: 17px; height: 17px; left: 3px; top: 4px;
+  background: var(--line-strong); border: 0; transition: transform 0.18s ease, background-color 0.18s ease;
 }
-.switch input:checked + .switch-ui { background: var(--blue); border-color: var(--blue); }
-.switch input:checked + .switch-ui::after { transform: translateX(21px); border-color: #fff; }
+.switch input:checked + .switch-ui { background: var(--lh-green-200); }
+.switch input:checked + .switch-ui::after { transform: translateX(21px); background: var(--lh-green-600); }
+.switch.quiet input:checked + .switch-ui { background: var(--surface-3); }
+.switch.quiet input:checked + .switch-ui::after { background: var(--line-strong); }
 .switch input:disabled + .switch-ui { opacity: 0.4; }
 .switch input:disabled { cursor: not-allowed; }
 .switch input:focus-visible + .switch-ui { outline: 2px solid var(--blue); outline-offset: 2px; }
-.switch.amber input:checked + .switch-ui { background: var(--red); border-color: var(--red); }
-.switch.green input:checked + .switch-ui { background: var(--radar-green); border-color: var(--radar-green); }
 
 .angle-tile { display: block; }
 .angle-head { display: flex; align-items: center; gap: 11px; }
 .angle-copy { flex: 1; min-width: 0; }
 .angle-value { margin-top: 4px; font-size: 25px; line-height: 1.1; font-weight: 650; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 .angle-controls { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-.range { -webkit-appearance: none; appearance: none; width: 100%; height: 20px; margin: 0; padding: 0; background: transparent; cursor: pointer; }
+.range { -webkit-appearance: none; appearance: none; width: 100%; height: 20px; margin: 0; padding: 0; background: transparent; cursor: pointer; transition: --pct 120ms ease-in-out; }
 .range::-webkit-slider-runnable-track {
   height: 4px;
-  background: linear-gradient(90deg, var(--blue) 0, var(--blue) var(--pct, 0%), #d6dee7 var(--pct, 0%), #d6dee7 100%);
+  background: linear-gradient(90deg, var(--blue) 0, var(--blue) var(--pct, 0%), var(--line) var(--pct, 0%), var(--line) 100%);
 }
 .range::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -6px;
-  background: var(--blue); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--blue); border-radius: 0;
+  background: var(--blue); border: 2px solid var(--white); box-shadow: 0 0 0 1px var(--blue); border-radius: 0;
 }
-.range::-moz-range-track { height: 4px; background: #d6dee7; }
+.range::-moz-range-track { height: 4px; background: var(--line); }
 .range::-moz-range-progress { height: 4px; background: var(--blue); }
-.range::-moz-range-thumb { width: 13px; height: 13px; background: var(--blue); border: 2px solid #fff; border-radius: 0; }
+.range::-moz-range-thumb { width: 13px; height: 13px; background: var(--blue); border: 2px solid var(--white); border-radius: 0; }
 .range:disabled { opacity: 0.38; cursor: not-allowed; }
 .num-input {
   width: 62px; height: 34px; flex: none; padding: 0 7px; text-align: right;
@@ -206,37 +259,53 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 }
 .num-input:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
 .num-input:disabled { opacity: 0.42; cursor: not-allowed; }
+.tile-number { width: 76px; height: 30px; }
 .angle-tile .tile-history { margin-left: auto; }
 
 .segmented { display: flex; width: 100%; border: 1px solid var(--line); margin-top: 8px; }
 .seg-btn { flex: 1; min-width: 0; padding: 8px 3px; border-left: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: 0.03em; }
 .seg-btn:first-child { border-left: 0; }
-.seg-btn.active { background: var(--blue); color: #fff; }
+.seg-btn.active { background: var(--lh-blue-100); color: var(--lh-blue-800); }
 .seg-btn:hover:not(.active):not(:disabled) { color: var(--ink); background: var(--surface-2); }
 .seg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.radar-tile { display: block; padding: 10px 12px 12px; }
+.manual-tile { display: block; padding: 12px; }
+.manual-tile .tile-content { width: 100%; }
+.ir-form { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ir-field { display: flex; flex: 1 1 86px; flex-direction: column; gap: 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.ir-field input { width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-family: var(--ui-font); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ir-field input:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+.ir-form .btn { height: 32px; padding: 0 13px; }
+.ir-form input:disabled, .ir-form button:disabled { opacity: 0.42; cursor: not-allowed; }
+
+.radar-tile { display: block; padding: 10px 0 12px; }
 .radar-visual svg { display: block; width: 100%; height: auto; }
+.radar-svg { overflow: hidden; }
+.radar-beam { transform-origin: 400px 400px; transform-box: view-box; transition: transform 120ms linear; }
+.radar-angle-line { stroke: var(--lh-green-700); stroke-width: 5; stroke-linecap: butt; }
+.radar-range-line { stroke: var(--blue); stroke-width: 3; stroke-linecap: butt; transition: x2 120ms ease-in-out, y2 120ms ease-in-out; }
+.radar-range-marker { fill: var(--blue); transition: transform 120ms ease-in-out; }
+.radar-range-marker.is-outside { fill: var(--ink); }
+.radar-range-label { transition: x 120ms ease-in-out, y 120ms ease-in-out; }
+.radar-ship { transition: transform 120ms ease-in-out; }
 .radar-svg text { font-family: var(--ui-font); fill: var(--muted); font-size: 11px; }
-.radar-svg .radar-ship-label { fill: #0a0f14; font-weight: 700; font-size: 10.5px; }
+.radar-svg .radar-ship-label { fill: var(--ink); font-weight: 700; font-size: 14px; paint-order: stroke; stroke: var(--radar-gap); stroke-width: 3px; stroke-linejoin: round; }
 .radar-svg .radar-num { fill: var(--radar-blue); font-weight: 700; font-size: 10.5px; }
-.radar-bins-head { margin-top: 8px; color: var(--muted); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
-.radar-bins { display: flex; align-items: flex-end; gap: 3px; height: 30px; margin-top: 5px; border-bottom: 1px solid var(--line); }
-.bin { flex: 1; min-height: 3px; background: var(--radar-blue); }
+.radar-svg .radar-axis { fill: var(--ink); font-size: 11px; font-weight: 700; paint-order: stroke; stroke: var(--radar-gap); stroke-width: 3px; stroke-linejoin: round; }
+.radar-bins-head { margin: 8px 12px 0; color: var(--muted); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+.radar-bins { display: flex; align-items: flex-end; gap: 3px; height: 30px; margin: 5px 12px 0; border-bottom: 1px solid var(--line); }
+.bin { flex: 1; min-height: 3px; background: var(--radar-blue); transition: height 120ms ease-in-out; }
 .bin.hot { background: var(--radar-green); }
 
 .lcd-tile { display: block; padding: 12px 13px 13px; }
-.lcd-screen { background: #d1dce8; border: 1px solid #97a9ba; padding: 14px 16px; color: #172b40; }
-.lcd-screen.dim { background: #dde2e8; color: #68727d; border-color: #aab4bf; }
+.lcd-screen { background: var(--lh-green-50); border: 1px solid var(--lh-green-200); padding: 14px 16px; color: var(--lh-green-800); }
+.lcd-screen.dim { background: var(--surface-2); color: var(--muted); border-color: var(--line); }
 .lcd-text { margin: 0; font-family: var(--lcd-font); font-size: 25px; font-weight: 400; line-height: 1.42; letter-spacing: 0.01em; white-space: pre; text-transform: uppercase; overflow: hidden; }
 
-.bool-inline { margin-top: 11px; padding-top: 9px; border-top: 1px solid var(--line-2); }
-.bool-inline .modebar { display: none !important; }
-
-.modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(10, 18, 28, 0.45); }
+.modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--overlay); }
 .modal-panel {
   width: min(920px, 100%); max-height: calc(100vh - 40px); overflow: auto;
-  background: var(--surface); border: 1px solid var(--line-strong); box-shadow: 0 18px 60px rgba(7, 20, 36, 0.25);
+  background: var(--surface); border: 1px solid var(--line-strong); box-shadow: 0 18px 60px var(--shadow-modal);
   padding: 18px 20px 20px;
 }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
@@ -244,7 +313,6 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 .modal-close { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
 .modal-close:hover { color: var(--ink); border-color: var(--line-strong); }
 .history-heading { display: flex; align-items: center; gap: 11px; min-width: 0; }
-.history-heading .tile-icon { width: 42px; height: 42px; }
 .history-toolbar {
   display: grid; grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "tabs download" "custom custom";
@@ -256,7 +324,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 .range-tabs { display: flex; border: 1px solid var(--line); background: var(--surface-2); }
 .range-tab { padding: 7px 14px; border-left: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; }
 .range-tab:first-child { border-left: 0; }
-.range-tab.active { background: var(--blue); color: #fff; }
+.range-tab.active { background: var(--blue); color: var(--white); }
 .download-btn {
   display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--line);
   background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap;
@@ -269,7 +337,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 .dt-field input:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
 .apply-btn { height: 31px; padding: 0 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 11.5px; font-weight: 600; }
 .apply-btn:hover { border-color: var(--line-strong); }
-.chart { min-height: 320px; border: 1px solid var(--line); background: #fbfdff; padding: 0; }
+.chart { min-height: 320px; border: 1px solid var(--line); background: var(--surface); padding: 0; }
 .chart-empty { display: grid; place-items: center; min-height: 280px; color: var(--muted); font-size: 20px; }
 
 .auth-panel { width: min(390px, 100%); }
@@ -280,17 +348,20 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 14px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 600; }
 .btn:hover { border-color: var(--line-strong); }
-.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
-.btn.primary:hover { background: #0f569b; }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: var(--white); }
+.btn.primary:hover { background: var(--lh-blue-700); }
 .btn:disabled { opacity: 0.5; cursor: default; }
+
+/* Buttons keep a clear boundary; text-entry fields stay quiet. */
+.account-btn, .modal-close, .btn, .download-btn, .apply-btn { border-color: var(--line-strong); }
 .auth-who { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 650; }
 .auth-who .role-tag { font-size: 11px; }
 
-.backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(12, 20, 30, 0.28); }
+.backdrop { position: fixed; inset: 0; z-index: 70; background: var(--overlay-soft); }
 .drawer {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 80; width: min(390px, 100vw);
   display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line-strong);
-  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.12);
+  box-shadow: -12px 0 32px var(--shadow-soft);
 }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .drawer-head h2 { margin: 0; font-size: 19px; font-weight: 720; letter-spacing: -0.02em; }
@@ -298,16 +369,15 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 .fault-item { padding: 14px 0; border-bottom: 1px solid var(--line-2); }
 .fault-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); }
 .fault-level { padding: 2px 6px; border: 1px solid currentColor; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; }
-.fault-level.warn { color: var(--red); }
+.fault-level.warn { color: var(--amber); }
 .fault-level.error { color: var(--red); }
 .fault-code { margin-top: 6px; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 .fault-msg { margin-top: 4px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-.fault-val { margin-top: 4px; font-size: 12px; color: var(--ink); overflow-wrap: anywhere; }
 .fault-empty { color: var(--muted); font-size: 13px; padding: 16px 0; }
 
 .toast {
   position: fixed; left: 50%; bottom: 22px; z-index: 150; transform: translateX(-50%);
-  max-width: 90vw; padding: 10px 14px; background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 600;
+  max-width: 90vw; padding: 10px 14px; background: var(--ink); color: var(--white); font-size: 12.5px; font-weight: 600;
   opacity: 0; pointer-events: none; transition: opacity 0.15s ease;
 }
 .toast.show { opacity: 1; }
@@ -317,14 +387,14 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 }
 @media (max-width: 860px) {
   main { padding: 16px 16px 36px; }
-  .appbar { padding: 0 14px; }
+  .appbar { padding: 10px 14px; }
   .dashboard { column-count: 1; }
   .summary { justify-content: flex-start; margin-bottom: 18px; }
   .tile-name { font-size: 14px; }
 }
 @media (max-width: 640px) {
   .appbar { flex-wrap: wrap; height: auto; padding: 8px 12px; row-gap: 8px; }
-  .appbar-right { flex: 0 0 100%; margin-left: 0; justify-content: flex-end; flex-wrap: wrap; }
+  .appbar-right { order: 2; flex: 0 0 auto; margin-left: auto; justify-content: flex-end; flex-wrap: wrap; }
   .fault-chip { max-width: 160px; }
   .account-btn .account-name { max-width: 64px; }
   .account-btn .role-tag { display: none; }
@@ -378,7 +448,6 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 
 <header class="appbar">
   <div class="brand">
-    <span class="brand-mark"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lighthouse"></use></svg></span>
     <span class="brand-name">Lighthouse</span>
   </div>
   <div class="appbar-right">
@@ -434,10 +503,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 <div id="historyModal" class="modal" hidden>
   <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="histTitle">
     <div class="modal-head">
-      <div class="history-heading">
-        <span id="histIcon" class="tile-icon"></span>
-        <h2 id="histTitle"></h2>
-      </div>
+      <div class="history-heading"><h2 id="histTitle"></h2></div>
       <button class="modal-close" type="button" data-close="historyModal" aria-label="Close history"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"></use></svg></button>
     </div>
     <div class="history-toolbar">
@@ -574,6 +640,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     emitter: "lighthouse/lighthouse_tower/emitter",
     servo: "lighthouse/comm_platform/servo",
     radar: "lighthouse/comm_platform/radar",
+    ir: "lighthouse/comm_platform/ir",
     lcd: "lighthouse/user_interaction/lcd",
     wifi: "lighthouse/user_interaction/wifi"
   };
@@ -589,30 +656,46 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
   var RADAR_BINS = path("radar", "bins");
   var RADAR_SHIPS = path("radar", "ships");
   var RADAR_LAST_ANGLE = path("radar", "lidar_angle");
+  var TIMING_BUDGET = path("radar", "timing_budget_ms");
+  var INTER_MEAS = path("radar", "inter_meas_ms");
+  var SIGNAL_RATE = path("radar", "signal_rate_limit");
+  var AUTO_MODE = path("system", "auto_mode");
+  var SIM_ALL = path("system", "sim_all");
+  var LDR_LEVEL = path("emitter", "ldr_level");
+  var IR_SEND = path("ir", "send");
+  var IR_LAST_DEVICE = path("ir", "last_device");
+  var IR_LAST_COMMAND = path("ir", "last_command");
   var LCD_MODE = path("lcd", "mode");
+  var LCD_SCREEN = path("lcd", "screen");
   var LCD_BACKLIGHT = path("lcd", "backlight");
   var LCD_CONNECTED = path("lcd", "connected");
   var ENV_TEMP = path("env", "temp");
   var ENV_HUMIDITY = path("env", "humidity");
   var SHIP_COUNT = path("radar", "ship_count");
   var NTP = path("wifi", "ntp_synced");
+  var LCD_MODES = ["AUTO", "LIDAR", "VALUES", "ERRORS"];
+  var NUMBER_LIMITS = {};
+  NUMBER_LIMITS[TIMING_BUDGET] = { min: 20, max: 200, step: 1 };
+  NUMBER_LIMITS[INTER_MEAS] = { min: 0, max: 65535, step: 1 };
+  NUMBER_LIMITS[SIGNAL_RATE] = { min: 0, max: 511.99, step: 0.01 };
 
   var ICON_FALLBACK = "sliders";
   var VISUAL = {
     "system/sim_all": ["sliders", "gray"],
-    "board/mcu_temp": ["thermo", "red"],
-    "board/ram_free": ["chip", "blue"],
-    "board/flash_free": ["save", "gray"],
+    "system/auto_mode": ["sliders", "blue"],
+    "board/mcu_temp": ["thermo", "blue"],
+    "board/ram_free": ["chip", "green"],
+    "board/flash_free": ["save", "green"],
     "board/i2c_devices": ["chip", "blue"],
-    "env/temp": ["thermo", "red"],
+    "env/temp": ["thermo", "blue"],
     "env/humidity": ["droplet", "blue"],
     "env/sim": ["sliders", "gray"],
-    "emitter/ldr": ["sun", "red"],
-    "emitter/led_main_ok": ["bulb", "red"],
-    "emitter/led_sec_ok": ["bulb", "red"],
-    "emitter/fog_override": ["bulb", "red"],
-    "emitter/backup_override": ["bolt", "red"],
-    "emitter/backup_pwm_active": ["bolt", "red"],
+    "emitter/ldr": ["sun", "amber"],
+    "emitter/led_main_ok": ["bulb", "green"],
+    "emitter/led_sec_ok": ["bulb", "green"],
+    "emitter/fog_override": ["bulb", "amber"],
+    "emitter/backup_override": ["bolt", "amber"],
+    "emitter/backup_pwm_active": ["bolt", "amber"],
     "emitter/sim": ["sliders", "gray"],
     "servo/angle": ["servo", "blue"],
     "servo/dac_readback": ["gauge", "blue"],
@@ -620,13 +703,21 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     "servo/backup_enabled": ["bolt", "gray"],
     "servo/sim": ["sliders", "gray"],
     "radar/distance": ["target", "green"],
-    "radar/ship_count": ["boat", "blue"],
+    "radar/ship_count": ["boat", "green"],
+    "radar/timing_budget_ms": ["gauge", "blue"],
+    "radar/inter_meas_ms": ["clock", "gray"],
+    "radar/signal_rate_limit": ["gauge", "blue"],
     "radar/sim": ["sliders", "gray"],
-    "lcd/connected": ["monitor", "blue"],
-    "lcd/backlight": ["sun", "red"],
-    "wifi/active": ["wifi", "blue"],
-    "wifi/clients": ["user", "gray"],
-    "wifi/ntp_synced": ["clock", "gray"]
+    "ir/last_device": ["target", "blue"],
+    "ir/last_command": ["bolt", "blue"],
+    "ir/ship_msg_count": ["boat", "blue"],
+    "ir/too_close_count": ["alert", "amber"],
+    "ir/sim": ["sliders", "gray"],
+    "lcd/connected": ["monitor", "green"],
+    "lcd/backlight": ["sun", "amber"],
+    "wifi/active": ["wifi", "green"],
+    "wifi/clients": ["user", "blue"],
+    "wifi/ntp_synced": ["clock", "green"]
   };
 
   var state = null;
@@ -644,11 +735,14 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
   var historyMins = 15;
   var historyCustom = null;
   var historySeq = 0;
-  var inlineFogItems = [];
-  var inlineFogChartSig = "";
-  var inlineFogFetchedAt = 0;
-  var inlineFogLoading = false;
   var timeSyncAttempted = false;
+  var RADAR_POLL_MS = 120;
+  var liveRadar = null;
+  var radarPollBusy = false;
+  var radarPollTimer = null;
+  var radarRefs = null;
+  var radarSvgRoot = null;
+  var radarShipPool = [];
 
   function storeGet(key) {
     try { return sessionStorage.getItem(key) || ""; } catch (e) { return ""; }
@@ -687,6 +781,10 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     if (typeof v === "number") return v !== 0;
     if (typeof v === "string") return v === "ON" || v === "On" || v === "true" || v === "1";
     return false;
+  }
+  function autoModeOn() {
+    var it = get(AUTO_MODE);
+    return !it || isOn(it.value);
   }
   function canControl(it) {
     if (!it || !it.settable || !auth.role) return false;
@@ -750,15 +848,6 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
   }
   function get(p) { return flat[p] || null; }
 
-  function pad20(s) {
-    var t = String(s == null ? "" : s);
-    return (t + "                    ").slice(0, 20);
-  }
-  function numOrNull(p) {
-    var it = get(p);
-    return it && typeof it.value === "number" ? it.value : null;
-  }
-
   function historyButton(p) {
     return '<button type="button" class="tile-history" data-history-path="' + esc(p) +
       '" aria-label="History">' + icon("history") + "</button>";
@@ -770,6 +859,17 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       (isOn(it.value) ? " checked" : "") + disabled + ">" +
       '<span class="switch-ui"></span></label>';
   }
+  function numberInputHTML(p, it) {
+    var lim = NUMBER_LIMITS[p] || {};
+    var attrs = "";
+    if (lim.min !== undefined) attrs += ' min="' + lim.min + '"';
+    if (lim.max !== undefined) attrs += ' max="' + lim.max + '"';
+    if (lim.step !== undefined) attrs += ' step="' + lim.step + '"';
+    return '<input class="num-input tile-number" type="number" data-number-path="' + esc(p) +
+      '" value="' + esc(it.value) + '"' + attrs + ' aria-label="' +
+      esc((it.label || it.name) + (it.unit ? " (" + it.unit + ")" : "")) + '"' +
+      (canControl(it) ? "" : " disabled") + ">";
+  }
   function tileHTML(p, opts) {
     opts = opts || {};
     var it = get(p);
@@ -778,16 +878,26 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     var hist = isNumericLike(it);
     var classes = "tile" + (opts.wide ? " span2" : "") + (hist ? " has-history" : "");
     var control = "";
+    var numericSetting = it.settable && typeof it.value === "number" && !opts.noControl;
     if (it.settable && typeof it.value === "boolean" && !opts.noControl) {
       var tone = (p === FOG || p === EMITTER_BACKUP) ? "amber" : (p === LCD_BACKLIGHT ? "amber" : "");
+      if (p === AUTO_MODE || p === SIM_ALL || p.slice(-4) === "/sim") tone = "quiet";
       control = switchHTML(p, it, tone);
+    } else if (numericSetting) {
+      control = numberInputHTML(p, it);
     }
     var actions = hist ? historyButton(p) : "";
-    var valueClass = "tile-value" + (isOn(it.value) ? " is-on" : "");
-    var valueHTML = '<div class="' + valueClass + '" data-value-path="' + esc(p) + '">' +
-      esc(displayValue(it)) + "</div>";
-    if (control) {
-      valueHTML = '<div class="tile-foot">' + valueHTML + control + "</div>";
+    var valueHTML;
+    if (numericSetting) {
+      valueHTML = '<div class="tile-foot tile-number-foot">' + control +
+        '<span class="tile-unit">' + esc(it.unit || "") + "</span></div>";
+    } else {
+      var valueClass = "tile-value" + (typeof it.value === "boolean" && isOn(it.value) ? " is-on" : "");
+      valueHTML = '<div class="' + valueClass + '" data-value-path="' + esc(p) + '">' +
+        esc(displayValue(it)) + "</div>";
+      if (control) {
+        valueHTML = '<div class="tile-foot">' + valueHTML + control + "</div>";
+      }
     }
     return '<article class="' + classes + '" data-path="' + esc(p) + '">' +
       '<div class="tile-icon tint-' + vis[1] + '">' + icon(vis[0]) + "</div>" +
@@ -798,12 +908,14 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
   function tileList(paths) {
     return paths.map(function (p) { return tileHTML(p); }).join("");
   }
-  function sectionHTML(title, iconName, inner) {
-    return '<section class="section"><div class="section-head">' + icon(iconName) +
-      "<h2>" + esc(title) + '</h2></div><div class="tiles">' + inner + "</div></section>";
+  function sectionHTML(title, inner, extraClass) {
+    return '<section class="section' + (extraClass ? " " + extraClass : "") +
+      '"><div class="section-head"><h2>' + esc(title) +
+      '</h2></div><div class="tiles">' + inner + "</div></section>";
   }
 
   var RADAR_RANGE_MM = 2000;
+  var RADAR_GEO = { bx: 0, by: 0, size: 400, ox: 400, oy: 400 };
 
   function radarPoint(theta, dist, g) {
     var a = Math.max(0, Math.min(90, Number(theta) || 0)) * Math.PI / 180;
@@ -820,86 +932,102 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     var t = 1 / Math.max(u, v);
     return { x: g.ox - u * t * g.size, y: g.oy - v * t * g.size };
   }
-  function radarSVG(angle, ships, distance) {
-    var W = 440, H = 384;
-    var g = { bx: 16, by: 14, size: 344, ox: 360, oy: 358 };
+  function radarSVGStatic() {
+    var W = 400, H = 400;
+    var g = RADAR_GEO;
     var cell = g.size / 4;
-    function x(v) { return v.toFixed(1); }
-    var out = '<svg class="radar-svg" viewBox="0 0 ' + W + " " + H +
-      '" role="img" aria-label="Radar checkerboard">';
-    var cells = "";
+    var gap = 6;
+    var cellColors = ["var(--radar-cell-blue)", "var(--radar-cell-green)", "var(--radar-cell-gray)"];
+    function n(v) { return v.toFixed(1); }
+    var out = '<svg id="radarSvg" class="radar-svg" viewBox="0 0 ' + W + " " + H +
+      '" role="img" aria-label="LIDAR checkerboard">';
+    out += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="var(--radar-gap)"/>';
     for (var r = 0; r < 4; r++) {
       for (var c = 0; c < 4; c++) {
-        cells += '<rect x="' + x(g.bx + c * cell) + '" y="' + x(g.by + r * cell) +
-          '" width="' + x(cell) + '" height="' + x(cell) + '" fill="' +
-          (((r + c) % 2 === 0) ? "#abcbb7" : "#c7ced5") +
-          '" stroke="#82909c" stroke-width="0.7"/>';
+        out += '<rect x="' + n(c * cell + gap / 2) + '" y="' + n(r * cell + gap / 2) +
+          '" width="' + n(cell - gap) + '" height="' + n(cell - gap) + '" fill="' +
+          cellColors[(r + c) % 3] + '"/>';
       }
     }
-    out += cells;
-    out += '<rect x="' + g.bx + '" y="' + g.by + '" width="' + g.size + '" height="' + g.size +
-      '" fill="none" stroke="#63717e" stroke-width="1.4"/>';
-    out += '<text x="16" y="378">0°</text><text x="362" y="12">90°</text>';
-
-    var edge = radarEdge(angle, g);
-    out += '<line x1="' + g.ox + '" y1="' + g.oy + '" x2="' + x(edge.x) + '" y2="' + x(edge.y) +
-      '" stroke="#155b3a" stroke-width="5" stroke-linecap="butt"/>';
-
-    if (distance !== null && isFinite(distance)) {
-      var point = radarPoint(angle, distance, g);
-      if (point.inside) {
-        out += '<line x1="' + g.ox + '" y1="' + g.oy + '" x2="' + x(point.x) + '" y2="' + x(point.y) +
-          '" stroke="#1f5f99" stroke-width="3" stroke-linecap="butt"/>' +
-          '<rect x="' + x(point.x - 4) + '" y="' + x(point.y - 4) +
-          '" width="8" height="8" fill="#1f5f99"/>' +
-          '<text class="radar-num" x="' + x(Math.max(g.bx + 2, Math.min(g.ox - 48, point.x + 7))) +
-          '" y="' + x(Math.max(g.by + 13, point.y - 7)) + '">' + (distance / 1000).toFixed(2) + " m</text>";
-      } else {
-        var hit = radarEdge(angle, g);
-        out += '<rect class="radar-outside" x="' + x(hit.x - 5) + '" y="' + x(hit.y - 5) +
-          '" width="10" height="10" fill="#0a0f14"/>';
-      }
-    }
-
-    ships.forEach(function (ship) {
-      var theta = Number(ship.angle), dist = Number(ship.dist_mm);
-      if (!isFinite(theta) || !isFinite(dist)) return;
-      var point = radarPoint(theta, dist, g);
-      if (!point.inside) point = radarEdge(theta, g);
-      out += '<rect x="' + x(point.x - 5) + '" y="' + x(point.y - 5) +
-        '" width="10" height="10" fill="#0a0f14"/>';
-      var lx = point.x + (point.x > g.ox - 130 ? -54 : 8);
-      var ly = point.y + (point.y < g.by + 28 ? 18 : -8);
-      lx = Math.max(g.bx + 3, Math.min(g.ox - 52, lx));
-      ly = Math.max(g.by + 12, Math.min(g.oy - 4, ly));
-      out += '<text class="radar-ship-label" x="' + x(lx) + '" y="' + x(ly) + '">' +
-        (dist / 1000).toFixed(2) + " m</text>";
-      if (isFinite(Number(ship.width_mm)) && Number(ship.width_mm) > 0) {
-        out += '<text class="radar-ship-label" x="' + x(lx) + '" y="' + x(ly + 12) + '">' +
-          (Number(ship.width_mm) / 10).toFixed(0) + " cm</text>";
-      }
-    });
-
-    out += '<g transform="translate(367 324)" fill="none" stroke="#3f4b58" stroke-width="1.7" ' +
-      'stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M9 21h6l-1-11h-4L9 21Z"/><path d="M8.5 7h7l1 3h-9l1-3Z"/>' +
-      '<path d="M12 2v5M4 6l5 2M20 6l-5 2M10.5 14h3"/></g>';
+    out += '<rect x="0.6" y="0.6" width="' + (W - 1.2) + '" height="' + (H - 1.2) +
+      '" fill="none" stroke="var(--line-strong)" stroke-width="1.2"/>';
+    out += '<g id="radarBeam" class="radar-beam">' +
+      '<line class="radar-angle-line" x1="400" y1="400" x2="-200" y2="400"/>' +
+      '<line id="radarRangeLine" class="radar-range-line" x1="400" y1="400" x2="400" y2="400"/>' +
+      '<rect id="radarRangeMarker" class="radar-range-marker" x="-4" y="-4" width="8" height="8"/>' +
+      '</g>';
+    out += '<g id="radarShips"></g>';
+    out += '<text id="radarRangeLabel" class="radar-num radar-range-label" x="0" y="0" visibility="hidden"></text>';
+    out += '<text class="radar-axis" x="8" y="391">0°</text>' +
+      '<text class="radar-axis" x="392" y="17" text-anchor="end">90°</text>';
     return out + "</svg>";
   }
   function radarTileHTML() {
     var it = get(RADAR_BINS);
-    var label = it && it.label ? it.label : "Radar Bins";
+    var label = it && it.label ? it.label : "LIDAR Bins";
     return '<article class="tile span2 radar-tile">' +
-      '<div id="radarVisual" class="radar-visual"></div>' +
+      '<div id="radarVisual" class="radar-visual">' + radarSVGStatic() + "</div>" +
       '<div id="radarBinsHead" class="radar-bins-head">' + esc(label) + "</div>" +
       '<div id="radarBins" class="radar-bins"></div></article>';
+  }
+
+  function radarSnapshotFromState() {
+    if (!state) return null;
+    var angleItem = get(RADAR_LAST_ANGLE);
+    var angleItemFallback = get(ANGLE);
+    var distanceItem = get(path("radar", "distance"));
+    var binsItem = get(RADAR_BINS);
+    var shipsItem = get(RADAR_SHIPS);
+    return {
+      angle: angleItem && typeof angleItem.value === "number" ? angleItem.value :
+        (angleItemFallback && typeof angleItemFallback.value === "number" ? angleItemFallback.value : 0),
+      distance: distanceItem && typeof distanceItem.value === "number" ? distanceItem.value : null,
+      bins: binsItem && Array.isArray(binsItem.value) ? binsItem.value : [],
+      ships: shipsItem && Array.isArray(shipsItem.value) ? shipsItem.value : []
+    };
+  }
+  function ensureRadarRefs() {
+    var svg = document.getElementById("radarSvg");
+    if (!svg) return null;
+    if (radarSvgRoot !== svg) {
+      radarSvgRoot = svg;
+      radarShipPool = [];
+      radarRefs = {
+        beam: document.getElementById("radarBeam"),
+        rangeLine: document.getElementById("radarRangeLine"),
+        rangeMarker: document.getElementById("radarRangeMarker"),
+        rangeLabel: document.getElementById("radarRangeLabel"),
+        ships: document.getElementById("radarShips")
+      };
+    }
+    return radarRefs;
+  }
+  function makeRadarShip(group) {
+    var ns = "http://www.w3.org/2000/svg";
+    var el = document.createElementNS(ns, "g");
+    el.setAttribute("class", "radar-ship");
+    var rect = document.createElementNS(ns, "rect");
+    rect.setAttribute("x", "-5");
+    rect.setAttribute("y", "-5");
+    rect.setAttribute("width", "10");
+    rect.setAttribute("height", "10");
+    rect.setAttribute("fill", "var(--ink)");
+    var distance = document.createElementNS(ns, "text");
+    distance.setAttribute("class", "radar-ship-label");
+    var width = document.createElementNS(ns, "text");
+    width.setAttribute("class", "radar-ship-label");
+    el.appendChild(rect);
+    el.appendChild(distance);
+    el.appendChild(width);
+    group.appendChild(el);
+    return { group: el, rect: rect, distance: distance, width: width };
   }
   function angleTileHTML() {
     var it = get(ANGLE);
     if (!it) return "";
     var value = Number(it.value);
     if (!isFinite(value)) value = 0;
-    var disabled = canControl(it) ? "" : " disabled";
+    var disabled = (canControl(it) && !autoModeOn()) ? "" : " disabled";
     var pct = Math.max(0, Math.min(100, value / SERVO_MAX_DEG * 100));
     var hist = isNumericLike(it) ? " has-history" : "";
     return '<article class="tile span2 angle-tile' + hist + '" data-path="' + esc(ANGLE) + '">' +
@@ -919,8 +1047,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
   function modeTileHTML() {
     var it = get(LCD_MODE);
     if (!it) return "";
-    var values = ["AUTO", "RADAR", "VALUES", "ERRORS"];
-    var buttons = values.map(function (v) {
+    var buttons = LCD_MODES.map(function (v) {
       return '<button type="button" class="seg-btn" data-mode-value="' + v + '">' + v + "</button>";
     }).join("");
     return '<article class="tile span2" data-path="' + esc(LCD_MODE) + '">' +
@@ -937,45 +1064,64 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       '<div class="tile-content"><div class="tile-head"><span class="tile-name">' + esc(it.label || it.name) + "</span>" +
       '<span class="tile-actions">' + historyButton(FOG) + switchHTML(FOG, it, "amber") + "</span></div>" +
       '<div class="tile-value' + (isOn(it.value) ? " is-on" : "") + '" data-value-path="' + esc(FOG) + '">' +
-      esc(displayValue(it)) + '</div><div id="inlineFogChart" class="bool-inline"></div></div></article>';
+      esc(displayValue(it)) + '</div></div></article>';
+  }
+  function manualTileHTML() {
+    return '<article class="tile span2 manual-tile"><div class="tile-content">' +
+      '<div class="tile-head"><span class="tile-name">Manual IR</span></div>' +
+      '<form id="irForm" class="ir-form">' +
+      '<label class="ir-field" for="irDevice">Device<input id="irDevice" name="device" type="text" inputmode="numeric" maxlength="3" autocomplete="off"></label>' +
+      '<label class="ir-field" for="irAddress">Address<input id="irAddress" name="address" type="text" inputmode="numeric" maxlength="3" autocomplete="off"></label>' +
+      '<button id="irSend" class="btn" type="submit">Send</button></form></div></article>';
   }
 
+  function operatorSection() {
+    return sectionHTML("Operator controls",
+      tileHTML(AUTO_MODE) + tileHTML(SIM_ALL) +
+      angleTileHTML() + manualTileHTML(), "operator-section");
+  }
   function radarSection() {
-    return sectionHTML("Radar & Ship Detection", "radar",
-      radarTileHTML() + tileList([path("radar", "distance"), SHIP_COUNT, path("radar", "sim")]));
+    return sectionHTML("LIDAR Ship Detection",
+      radarTileHTML() + tileList([path("radar", "distance"), SHIP_COUNT, TIMING_BUDGET,
+        INTER_MEAS, SIGNAL_RATE, path("radar", "sim")]));
   }
   function boardSection() {
-    return sectionHTML("Board & System", "chip",
+    return sectionHTML("Board & System",
       tileList([path("board", "mcu_temp"), path("board", "ram_free"), path("board", "flash_free"),
-        path("board", "i2c_devices"), path("system", "sim_all")]));
+        path("board", "i2c_devices")]));
   }
   function emitterSection() {
-    return sectionHTML("Lighthouse Emitter", "bulb",
+    return sectionHTML("Lighthouse Emitter",
       lightTileHTML() + tileList([EMITTER_BACKUP, path("emitter", "ldr"), LED_MAIN, LED_SEC,
         PWM_ACTIVE, path("emitter", "sim")]));
   }
   function servoSection() {
-    return sectionHTML("Servo Control", "servo",
-      angleTileHTML() + tileList([path("servo", "dac_readback"), SERVO_BACKUP,
+    return sectionHTML("Servo Control",
+      tileList([path("servo", "dac_readback"), SERVO_BACKUP,
         path("servo", "backup_enabled"), path("servo", "sim")]));
   }
+  function irSection() {
+    return sectionHTML("Infrared Communication",
+      tileList([IR_LAST_DEVICE, IR_LAST_COMMAND, path("ir", "ship_msg_count"),
+        path("ir", "too_close_count"), path("ir", "sim")]));
+  }
   function envSection() {
-    return sectionHTML("Environment", "thermo",
+    return sectionHTML("Environment",
       tileList([ENV_TEMP, ENV_HUMIDITY, path("env", "sim")]));
   }
   function wifiSection() {
-    return sectionHTML("Wi-Fi & Network", "wifi",
+    return sectionHTML("Wi-Fi & Network",
       tileList([path("wifi", "active"), path("wifi", "clients"), NTP]));
   }
   function lcdSection() {
-    return sectionHTML("LCD Display", "monitor",
+    return sectionHTML("LCD Display",
       lcdTileHTML() + modeTileHTML() + tileList([LCD_CONNECTED, LCD_BACKLIGHT]));
   }
 
   function renderDashboard() {
     $("dashboard").innerHTML = [
-      radarSection(), boardSection(), emitterSection(), servoSection(),
-      envSection(), lcdSection(), wifiSection()
+      operatorSection(), radarSection(), boardSection(), emitterSection(), servoSection(),
+      irSection(), envSection(), lcdSection(), wifiSection()
     ].join("");
     dashboardReady = true;
     updateDynamic();
@@ -983,18 +1129,21 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
 
   function renderSummary() {
     if (!state) return;
-    var defs = [
-      [ENV_TEMP, "thermo", "red"],
-      [ENV_HUMIDITY, "droplet", "blue"],
-      [SHIP_COUNT, "boat", "blue"]
-    ];
-    var html = defs.map(function (d) {
-      var it = get(d[0]);
+    var defs = [ENV_TEMP, ENV_HUMIDITY, SHIP_COUNT];
+    var historyHtml = defs.map(function (p) {
+      var it = get(p);
       if (!it) return "";
-      return '<button type="button" class="summary-chip" data-history-path="' + esc(d[0]) + '">' +
-        '<span class="summary-ico tint-' + d[2] + '">' + icon(d[1]) + "</span>" +
+      return '<button type="button" class="summary-chip" data-history-path="' + esc(p) + '">' +
         '<span class="summary-name">' + esc(it.label || it.name) + "</span><b>" + esc(displayValue(it)) + "</b></button>";
     }).join("");
+    var stateHtml = [LDR_LEVEL, LCD_MODE].map(function (p) {
+      var it = get(p);
+      if (!it) return "";
+      var on = typeof it.value === "boolean" && isOn(it.value) ? " is-on" : "";
+      return '<span class="summary-chip summary-state' + on + '" data-summary-path="' + esc(p) + '">' +
+        '<span class="summary-name">' + esc(it.label || it.name) + "</span><b>" + esc(displayValue(it)) + "</b></span>";
+    }).join("");
+    var html = historyHtml + stateHtml;
     $("summary").innerHTML = html;
     $("summary").hidden = !html;
   }
@@ -1009,12 +1158,12 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     var chip = $("faultChip");
     if (!entries.length) {
       chip.className = "fault-chip ok";
-      chip.innerHTML = icon("check") + "<span>OK</span>";
+      chip.innerHTML = "<span>OK</span>";
     } else {
       var worst = entries[0][1].level === "ERROR" ? "error" : "warn";
       var text = entries[0][0] + (entries.length > 1 ? " +" + (entries.length - 1) : "");
       chip.className = "fault-chip " + worst;
-      chip.innerHTML = icon("alert") + '<span class="fault-label">' + esc(text) + "</span>" +
+      chip.innerHTML = '<span class="fault-label">' + esc(text) + "</span>" +
         '<span class="fault-count">' + entries.length + "</span>";
     }
     chip.setAttribute("aria-expanded", $("faultDrawer").hidden ? "false" : "true");
@@ -1025,15 +1174,10 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     $("faultList").innerHTML = entries.map(function (e) {
       var f = e[1] || {};
       var level = f.level === "ERROR" ? "error" : "warn";
-      var val = f.val;
-      if (typeof val === "object" && val !== null) {
-        try { val = JSON.stringify(val); } catch (err) { val = "—"; }
-      }
       return '<div class="fault-item"><div class="fault-head"><span class="fault-level ' + level + '">' +
         esc(f.level || "") + "</span><span>" + formatClock(f.ts) + "</span></div>" +
         '<div class="fault-code">' + esc(e[0]) + "</div>" +
-        '<div class="fault-msg">' + esc(f.msg || "") + "</div>" +
-        '<div class="fault-val">' + esc(val == null ? "" : val) + "</div></div>";
+        '<div class="fault-msg">' + esc(f.msg || "") + "</div></div>";
     }).join("");
   }
 
@@ -1056,8 +1200,6 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     updateLcd();
     renderSummary();
     updateFaults();
-    renderInlineFog();
-    maybeLoadInlineFog();
     maybeSyncTime();
   }
 
@@ -1070,12 +1212,13 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       var it = get(p);
       if (!it) continue;
       el.textContent = displayValue(it);
-      el.classList.toggle("is-on", isOn(it.value));
+      el.classList.toggle("is-on", typeof it.value === "boolean" && isOn(it.value));
     }
   }
 
   function updateControls() {
     if (pointerDown) return;
+    var manual = !autoModeOn();
     var switches = document.querySelectorAll("[data-switch-path]");
     for (var i = 0; i < switches.length; i++) {
       var s = switches[i], sp = s.getAttribute("data-switch-path");
@@ -1096,7 +1239,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
         r.value = String(Math.round(av));
         r.style.setProperty("--pct", Math.max(0, Math.min(100, av / SERVO_MAX_DEG * 100)).toFixed(1) + "%");
       }
-      r.disabled = !canControl(ai);
+      r.disabled = !canControl(ai) || !manual;
     }
     var nums = document.querySelectorAll("#servoNum");
     for (i = 0; i < nums.length; i++) {
@@ -1107,7 +1250,16 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       if (!ni) continue;
       var nv = Number(ni.value);
       if (isFinite(nv)) n.value = String(Math.round(nv));
-      n.disabled = !canControl(ni);
+      n.disabled = !canControl(ni) || !manual;
+    }
+    var numbers = document.querySelectorAll("[data-number-path]");
+    for (i = 0; i < numbers.length; i++) {
+      var numInput = numbers[i], np = numInput.getAttribute("data-number-path");
+      if (numInput === document.activeElement || pendingPaths[np] || dirtyPaths[np]) continue;
+      var numItem = get(np);
+      if (!numItem) continue;
+      numInput.value = String(numItem.value);
+      numInput.disabled = !canControl(numItem);
     }
     var modeButtons = document.querySelectorAll("#lcdMode .seg-btn");
     var modeItem = get(LCD_MODE);
@@ -1117,54 +1269,161 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       b.disabled = !canControl(modeItem);
       b.setAttribute("aria-pressed", b.classList.contains("active") ? "true" : "false");
     }
+    var irItem = get(IR_SEND);
+    var irSend = $("irSend");
+    if (irSend) irSend.disabled = !(manual && irItem && canControl(irItem));
+    var irFields = document.querySelectorAll("#irDevice, #irAddress");
+    for (i = 0; i < irFields.length; i++) {
+      irFields[i].disabled = !(manual && irItem && canControl(irItem));
+    }
   }
 
   function updateRadar() {
     var container = $("radarVisual");
     if (!container) return;
-    var binsItem = get(RADAR_BINS);
-    var shipsItem = get(RADAR_SHIPS);
-    var distanceItem = get(path("radar", "distance"));
-    var bins = binsItem && Array.isArray(binsItem.value) ? binsItem.value.slice() : [];
-    var ships = shipsItem && Array.isArray(shipsItem.value) ? shipsItem.value.slice() : [];
-    var lastAngle = get(RADAR_LAST_ANGLE);
-    var angleItem = get(ANGLE);
-    var angle = lastAngle && typeof lastAngle.value === "number" ? lastAngle.value :
-      (angleItem && typeof angleItem.value === "number" ? angleItem.value : 0);
-    var distance = distanceItem && typeof distanceItem.value === "number" ? distanceItem.value : null;
-    var rangeMax = RADAR_RANGE_MM;
-    container.innerHTML = radarSVG(angle, ships, distance);
+    if (!liveRadar) liveRadar = radarSnapshotFromState();
+    if (!liveRadar) return;
+    var refs = ensureRadarRefs();
+    if (!refs) return;
+    var data = liveRadar;
+    var g = RADAR_GEO;
+    var angle = Math.max(0, Math.min(90, Number(data.angle) || 0));
+    var ships = Array.isArray(data.ships) ? data.ships : [];
+    refs.beam.style.transform = "rotate(" + angle.toFixed(1) + "deg)";
+
+    var distance = data.distance;
+    var hasDistance = distance !== null && distance !== undefined && isFinite(Number(distance));
+    if (hasDistance) {
+      distance = Number(distance);
+      var point = radarPoint(angle, distance, g);
+      if (point.inside) {
+        var baselineX = g.ox - (distance / RADAR_RANGE_MM) * g.size;
+        refs.rangeLine.setAttribute("x2", baselineX.toFixed(1));
+        refs.rangeLine.style.visibility = "visible";
+        var marker = ships.length ? 24 : 8;
+        refs.rangeMarker.setAttribute("x", (-marker / 2).toFixed(1));
+        refs.rangeMarker.setAttribute("y", (-marker / 2).toFixed(1));
+        refs.rangeMarker.setAttribute("width", String(marker));
+        refs.rangeMarker.setAttribute("height", String(marker));
+        refs.rangeMarker.classList.remove("is-outside");
+        refs.rangeMarker.style.visibility = "visible";
+        refs.rangeMarker.style.transform = "translate(" + baselineX.toFixed(1) + "px," + g.oy + "px)";
+        var numX = point.x + marker / 2 + 6;
+        var numY = point.y - marker / 2 - 2;
+        var numAnchor = "start";
+        if (numX > g.ox - 52) {
+          numX = point.x - marker / 2 - 6;
+          numAnchor = "end";
+        }
+        if (numX < g.bx + 4) {
+          numX = g.bx + 4;
+          numAnchor = "start";
+        }
+        numY = Math.max(g.by + 13, numY);
+        refs.rangeLabel.textContent = (distance / 1000).toFixed(2) + " m";
+        refs.rangeLabel.setAttribute("text-anchor", numAnchor);
+        refs.rangeLabel.setAttribute("x", numX.toFixed(1));
+        refs.rangeLabel.setAttribute("y", numY.toFixed(1));
+        refs.rangeLabel.setAttribute("visibility", "visible");
+      } else {
+        var limitT = 1 / Math.max(
+          Math.cos(angle * Math.PI / 180), Math.sin(angle * Math.PI / 180)
+        );
+        var edgeX = g.ox - limitT * g.size;
+        refs.rangeLine.setAttribute("x2", String(g.ox));
+        refs.rangeLine.style.visibility = "hidden";
+        refs.rangeMarker.setAttribute("x", "-5");
+        refs.rangeMarker.setAttribute("y", "-5");
+        refs.rangeMarker.setAttribute("width", "10");
+        refs.rangeMarker.setAttribute("height", "10");
+        refs.rangeMarker.classList.add("is-outside");
+        refs.rangeMarker.style.visibility = "visible";
+        refs.rangeMarker.style.transform = "translate(" + edgeX.toFixed(1) + "px," + g.oy + "px)";
+        refs.rangeLabel.setAttribute("visibility", "hidden");
+      }
+    } else {
+      refs.rangeLine.style.visibility = "hidden";
+      refs.rangeMarker.style.visibility = "hidden";
+      refs.rangeLabel.setAttribute("visibility", "hidden");
+    }
+
+    var i;
+    for (i = 0; i < ships.length; i++) {
+      if (!radarShipPool[i]) radarShipPool[i] = makeRadarShip(refs.ships);
+      var parts = radarShipPool[i];
+      var ship = ships[i] || {};
+      var theta = Number(ship.angle), dist = Number(ship.dist_mm);
+      if (!isFinite(theta) || !isFinite(dist)) {
+        parts.group.style.display = "none";
+        continue;
+      }
+      var sp = radarPoint(theta, dist, g);
+      if (!sp.inside) sp = radarEdge(theta, g);
+      parts.group.style.display = "";
+      parts.group.setAttribute("transform",
+        "translate(" + sp.x.toFixed(1) + "," + sp.y.toFixed(1) + ")");
+      var lx = sp.x + (sp.x > g.ox - 130 ? -54 : 8);
+      var ly = sp.y + (sp.y < g.by + 28 ? 18 : -8);
+      lx = Math.max(g.bx + 3, Math.min(g.ox - 52, lx));
+      ly = Math.max(g.by + 12, Math.min(g.oy - 4, ly));
+      parts.distance.setAttribute("x", (lx - sp.x).toFixed(1));
+      parts.distance.setAttribute("y", (ly - sp.y).toFixed(1));
+      parts.distance.textContent = (dist / 1000).toFixed(2) + " m";
+      var sw = Number(ship.width_mm);
+      if (isFinite(sw) && sw > 0) {
+        parts.width.style.display = "";
+        parts.width.setAttribute("x", (lx - sp.x).toFixed(1));
+        parts.width.setAttribute("y", (ly + 16 - sp.y).toFixed(1));
+        parts.width.textContent = (sw / 10).toFixed(0) + " cm";
+      } else {
+        parts.width.style.display = "none";
+      }
+    }
+    for (i = ships.length; i < radarShipPool.length; i++) radarShipPool[i].group.style.display = "none";
+
     var head = $("radarBinsHead");
-    if (head) head.textContent = binsItem && binsItem.label ? binsItem.label : "Radar Bins";
+    var binsItem = get(RADAR_BINS);
+    if (head) head.textContent = binsItem && binsItem.label ? binsItem.label : "LIDAR Bins";
     var bars = $("radarBins");
     if (bars) {
-      bars.innerHTML = bins.map(function (raw) {
-        var d = Number(raw);
-        var h = isFinite(d) ? Math.max(0, Math.min(100, (1 - d / rangeMax) * 100)) : 0;
-        return '<span class="bin' + (isFinite(d) && d < rangeMax * 0.55 ? " hot" : "") +
-          '" style="height:' + Math.max(2, h).toFixed(1) + '%"></span>';
-      }).join("");
+      var bins = Array.isArray(data.bins) ? data.bins : [];
+      if (bars.children.length !== bins.length) {
+        var html = "";
+        for (i = 0; i < bins.length; i++) html += '<span class="bin"></span>';
+        bars.innerHTML = html;
+      }
+      for (i = 0; i < bins.length; i++) {
+        var d = Number(bins[i]);
+        var h = isFinite(d) ? Math.max(0, Math.min(100, (1 - d / RADAR_RANGE_MM) * 100)) : 0;
+        var bar = bars.children[i];
+        if (!bar) continue;
+        bar.style.height = Math.max(2, h).toFixed(1) + "%";
+        bar.classList.toggle("hot", isFinite(d) && d < RADAR_RANGE_MM * 0.55);
+      }
+    }
+  }
+
+  async function pollRadar() {
+    if (radarPollBusy) return;
+    radarPollBusy = true;
+    try {
+      var res = await fetchWithTimeout("/api/radar", {}, 1000);
+      if (res.ok) {
+        liveRadar = await res.json();
+        updateRadar();
+      }
+    } catch (e) {
+    } finally {
+      radarPollBusy = false;
+      radarPollTimer = setTimeout(pollRadar, RADAR_POLL_MS);
     }
   }
 
   function updateLcd() {
     var text = $("lcdText");
     if (!text) return;
-    var temp = numOrNull(ENV_TEMP);
-    var hum = numOrNull(ENV_HUMIDITY);
-    var ldr = numOrNull(path("emitter", "ldr"));
-    var fog = isOn(get(FOG) ? get(FOG).value : false);
-    var mainOk = isOn(get(LED_MAIN) ? get(LED_MAIN).value : false);
-    var secOk = isOn(get(LED_SEC) ? get(LED_SEC).value : false);
-    var t = temp === null ? "--.-" : fpNum(temp, 1);
-    var h = hum === null ? "--.-" : fpNum(hum, 1);
-    var l = ldr === null ? "-----" : String(Math.round(ldr));
-    var lines = [
-      pad20("Temp: " + t + " C"),
-      pad20("Hum : " + h + " %RH"),
-      pad20("LDR : " + ("     " + l).slice(-5) + " Fog:" + (fog ? "ON " : "OFF")),
-      pad20("Main:" + (mainOk ? "OK" : "NO") + " Sec:" + (secOk ? "OK" : "NO"))
-    ];
+    var screenItem = get(LCD_SCREEN);
+    var lines = screenItem && Array.isArray(screenItem.value) ? screenItem.value : [];
     text.textContent = lines.join("\n");
     var screen = $("lcdScreen");
     if (screen) screen.classList.toggle("dim", !(isOn(get(LCD_BACKLIGHT) ? get(LCD_BACKLIGHT).value : true)));
@@ -1177,12 +1436,12 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       margin: { l: yTitle ? 76 : 16, r: 20, t: 16, b: 44 },
       paper_bgcolor: "rgba(0,0,0,0)",
       plot_bgcolor: "rgba(0,0,0,0)",
-      colorway: ["#1f5f99", "#ad302c", "#5d6875"],
-      font: { family: "Liberation Sans, Arial, sans-serif", size: 12, color: "#596574" },
+      colorway: ["#1a5a75", "#1e684a", "#845200", "#2c728e", "#9b322c"],
+      font: { family: "Liberation Sans, Arial, sans-serif", size: 12, color: "#4f6776" },
       hovermode: "closest",
       hoverlabel: {
-        bgcolor: "#ffffff", bordercolor: "#cbd1d8",
-        font: { family: "Liberation Sans, Arial, sans-serif", size: 12, color: "#19212a" }
+        bgcolor: "#ffffff", bordercolor: "#b4d7e4",
+        font: { family: "Liberation Sans, Arial, sans-serif", size: 12, color: "#102c3a" }
       },
       showlegend: false,
       dragmode: "zoom",
@@ -1190,12 +1449,12 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
         type: "date",
         range: [new Date(start * 1000), new Date(end * 1000)],
         tickformat: span > 86400 ? "%m/%d %H:%M" : "%H:%M",
-        nticks: 6, showgrid: true, gridcolor: "#e8edf2",
-        zeroline: false, linecolor: "#cbd1d8", tickfont: { size: 11 }, automargin: true
+        nticks: 6, showgrid: true, gridcolor: "#e1ebf0",
+        zeroline: false, linecolor: "#c9d8e0", tickfont: { size: 11 }, automargin: true
       },
       yaxis: yTitle ? {
         title: { text: yTitle, font: { size: 12 } },
-        gridcolor: "#e1e6eb", zeroline: false, linecolor: "#cbd1d8",
+        gridcolor: "#e1ebf0", zeroline: false, linecolor: "#c9d8e0",
         tickfont: { size: 11 }, automargin: true
       } : { visible: false, automargin: true }
     };
@@ -1268,7 +1527,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       base.push(new Date(run.start * 1000));
       widths.push((run.end - run.start) * 1000);
       ys.push("State");
-      colors.push(run.on ? "#1f5f99" : "#aeb8c2");
+      colors.push(run.on ? "#1a5a75" : "#c9d8e0");
       hover.push(formatDateTime(run.start) + " – " + formatDateTime(run.end) +
         "<br>" + esc(label) + ": " + (run.on ? "On" : "Off"));
     });
@@ -1313,65 +1572,19 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     var yTitle = label + (unitInfo.label ? " (" + unitInfo.label + ")" : "");
     var line = {
       type: "scatter", mode: "lines", x: x, y: y, name: label,
-      line: { color: "#1f5f99", width: 2.5 },
+      line: { color: "#1a5a75", width: 2.5 },
       customdata: hoverValues,
       hovertemplate: "%{x|%Y-%m-%d %H:%M:%S}<br>" + esc(label) + ": %{customdata}<extra></extra>"
     };
     var last = {
       type: "scatter", mode: "markers", x: [x[x.length - 1]], y: [y[y.length - 1]],
-      marker: { color: "#ad302c", size: 8, symbol: "square" },
+      marker: { color: "#12465d", size: 8, symbol: "square" },
       hoverinfo: "skip", showlegend: false
     };
     return {
       data: [line, last],
       layout: chartLayout(start, end, height, yTitle)
     };
-  }
-
-  function renderInlineFog() {
-    var box = $("inlineFogChart");
-    if (!box || !window.Plotly) return;
-    var items = inlineFogItems;
-    if (!items.length) {
-      inlineFogChartSig = "";
-      box.innerHTML = "";
-      return;
-    }
-    var sig = JSON.stringify(items);
-    if (sig === inlineFogChartSig) return;
-    inlineFogChartSig = sig;
-    var now = state && state.ts ? state.ts : Math.floor(Date.now() / 1000);
-    var start = now - 3600;
-    start = Math.min(start, Number(items[0][0]) || start);
-    var fogItem = get(FOG);
-    var trace = buildBoolTrace(items, start, now, fogItem ? (fogItem.label || fogItem.name) : "Fog Override");
-    if (!trace) { box.innerHTML = ""; return; }
-    var layout = chartLayout(start, now, 118, null);
-    layout.margin = { l: 8, r: 8, t: 4, b: 24 };
-    layout.xaxis.nticks = 3;
-    layout.xaxis.tickfont = { size: 10 };
-    layout.bargap = 0.45;
-    plotChart(box, [trace], layout, chartConfig(false));
-  }
-  async function loadInlineFog(force) {
-    if (inlineFogLoading) return;
-    if (!force && Date.now() - inlineFogFetchedAt < 15000) return;
-    inlineFogLoading = true;
-    try {
-      var res = await fetchWithTimeout("/api/history?path=" + encodeURIComponent(FOG) + "&mins=60");
-      if (res.ok) {
-        var data = await res.json();
-        inlineFogItems = data.items || [];
-        inlineFogFetchedAt = Date.now();
-        renderInlineFog();
-      }
-    } catch (e) {
-    } finally {
-      inlineFogLoading = false;
-    }
-  }
-  function maybeLoadInlineFog() {
-    if (Date.now() - inlineFogFetchedAt >= 15000) loadInlineFog(false);
   }
 
   async function fetchWithTimeout(url, options, ms) {
@@ -1447,7 +1660,6 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
         return;
       }
       await res.text();
-      if (p === FOG) inlineFogFetchedAt = 0;
       refreshSoon();
     } catch (e) {
       setConnected(false);
@@ -1470,11 +1682,12 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
   function updateAuthUi() {
     var btn = $("accountBtn");
     if (auth.user && auth.role) {
-      btn.innerHTML = icon("user") + '<span class="account-name">' + esc(auth.user) +
-        '</span><span class="role-tag">' + esc(auth.role) + "</span>";
-      btn.setAttribute("aria-label", "Account: " + auth.user + " " + auth.role);
+      var sameRole = auth.user.toLowerCase() === auth.role.toLowerCase();
+      btn.innerHTML = '<span class="account-name">' + esc(auth.user) + "</span>" +
+        (sameRole ? "" : '<span class="role-tag">' + esc(auth.role) + "</span>");
+      btn.setAttribute("aria-label", "Account: " + auth.user + (sameRole ? "" : " " + auth.role));
     } else {
-      btn.innerHTML = icon("user") + "<span>Sign in</span>";
+      btn.innerHTML = "<span>Sign in</span>";
       btn.setAttribute("aria-label", "Sign in");
     }
   }
@@ -1496,6 +1709,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     } else {
       $("authWho").textContent = auth.user;
       $("authRole").textContent = auth.role;
+      $("authRole").hidden = auth.user.toLowerCase() === auth.role.toLowerCase();
     }
     closeFaultDrawer();
     if ($("authModal").hidden) modalBefore = document.activeElement;
@@ -1647,10 +1861,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     historyLabel = it.label || it.name;
     historyMins = 15;
     historyCustom = null;
-    var vis = visualFor(p);
     $("histTitle").textContent = historyLabel;
-    $("histIcon").className = "tile-icon tint-" + vis[1];
-    $("histIcon").innerHTML = icon(vis[0]);
     var now = state && state.ts ? state.ts : Math.floor(Date.now() / 1000);
     syncDateInputs(now - 15 * 60, now);
     renderRangeTabs();
@@ -1781,15 +1992,29 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
   function onDashboardChange(e) {
     var sw = e.target.closest ? e.target.closest("[data-switch-path]") : null;
     if (sw) { setValue(sw.getAttribute("data-switch-path"), sw.checked); return; }
+    var num = e.target.closest ? e.target.closest("[data-number-path]") : null;
+    if (num) {
+      var np = num.getAttribute("data-number-path");
+      var raw = num.value.trim();
+      var value = Number(raw);
+      if (raw === "" || !isFinite(value)) { delete dirtyPaths[np]; return; }
+      setValue(np, value);
+      return;
+    }
     if (e.target.id === "servoRange" || e.target.id === "servoNum") {
       var value = Number(e.target.value);
-      if (!isFinite(value)) { delete dirtyPaths[ANGLE]; return; }
+      if (!isFinite(value) || autoModeOn()) { delete dirtyPaths[ANGLE]; return; }
       value = Math.max(0, Math.min(SERVO_MAX_DEG, value));
       if (e.target.id === "servoNum") e.target.blur();
       setValue(ANGLE, value);
     }
   }
   function onDashboardInput(e) {
+    var num = e.target.closest ? e.target.closest("[data-number-path]") : null;
+    if (num) {
+      dirtyPaths[num.getAttribute("data-number-path")] = true;
+      return;
+    }
     if (e.target.id === "servoRange" || e.target.id === "servoNum") {
       dirtyPaths[ANGLE] = true;
       var value = Number(e.target.value);
@@ -1804,7 +2029,23 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
       if (lbl) lbl.textContent = formatNumber(value, "deg");
     }
   }
-
+  function submitIrForm(e) {
+    e.preventDefault();
+    var sendItem = get(IR_SEND);
+    if (autoModeOn() || !canControl(sendItem)) return;
+    var rawDevice = $("irDevice").value.trim();
+    var rawAddress = $("irAddress").value.trim();
+    if (!/^\d{1,3}$/.test(rawDevice) || !/^\d{1,3}$/.test(rawAddress)) {
+      showToast("IR device and address must be 0..255");
+      return;
+    }
+    var device = Number(rawDevice), address = Number(rawAddress);
+    if (device > 0xFF || address > 0xFF) {
+      showToast("IR device and address must be 0..255");
+      return;
+    }
+    setValue(IR_SEND, { device: device, address: address });
+  }
   function bind() {
     $("faultChip").addEventListener("click", function () {
       if ($("faultDrawer").hidden) openFaultDrawer(); else closeFaultDrawer();
@@ -1842,6 +2083,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     $("dashboard").addEventListener("click", onDashboardClick);
     $("dashboard").addEventListener("change", onDashboardChange);
     $("dashboard").addEventListener("input", onDashboardInput);
+    $("dashboard").addEventListener("submit", submitIrForm);
     $("dashboard").addEventListener("pointerdown", function (e) {
       if (e.target.matches && e.target.matches("input[type=range], input[type=number]")) pointerDown = true;
     });
@@ -1890,6 +2132,7 @@ main { max-width: 1480px; margin: 0 auto; padding: 18px 28px 44px; }
     updateAuthUi();
     verifyStoredAuth();
     poll();
+    pollRadar();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

@@ -31,6 +31,12 @@ from sim import (
 from vl53l0x import VL53L0X
 
 
+_HISTORY_FAST = 120000   # sampled every radar/emitter tick
+_HISTORY_SLOW = 40000    # sampled every environment/DAC poll
+_HISTORY_BOARD = 10000   # sampled every board/Wi-Fi poll
+_HISTORY_SWEEP = 20000   # one ship count per radar sweep
+
+
 def find_tracker(root: Node, path: str):
     """Resolve 'folder/.../value' inside a nested Node tree."""
     parts = [p for p in path.split("/") if p]
@@ -124,31 +130,31 @@ class LighthouseSystem:
         ))
 
         b_n = self.root.add_node(Node("board"))
-        b_n.add_value("mcu_temp", TrackedValue(label="MCU Temp", unit="C"))
-        b_n.add_value("ram_free", TrackedValue(label="Free RAM", unit="KB"))
-        b_n.add_value("flash_free", TrackedValue(label="Free Flash", unit="KB"))
+        b_n.add_value("mcu_temp", TrackedValue(label="MCU Temp", unit="C", maxlen=_HISTORY_BOARD))
+        b_n.add_value("ram_free", TrackedValue(label="Free RAM", unit="KB", maxlen=_HISTORY_BOARD))
+        b_n.add_value("flash_free", TrackedValue(label="Free Flash", unit="KB", maxlen=_HISTORY_BOARD))
         b_n.add_value("i2c_devices", EventLog(maxlen=10, label="I2C Devices"))
 
         tower = self.root.add_node(Node("lighthouse_tower"))
         self.env_node = tower.add_node(Node("env"))
-        self.env_node.add_value("temp", TrackedValue(maxlen=60, label="Temperature", unit="C"))
-        self.env_node.add_value("humidity", TrackedValue(maxlen=60, label="Humidity", unit="%RH"))
+        self.env_node.add_value("temp", TrackedValue(maxlen=_HISTORY_SLOW, label="Temperature", unit="C"))
+        self.env_node.add_value("humidity", TrackedValue(maxlen=_HISTORY_SLOW, label="Humidity", unit="%RH"))
         self.env_sim_tv = self.env_node.add_value("sim", TrackedValue(
             initial=True, settable=False, on_set=lambda v: self._on_sim_change("env", v),
             label="Simulated", role="admin",
         ))
 
         self.emitter_node = tower.add_node(Node("emitter"))
-        self.emitter_node.add_value("ldr", TrackedValue(maxlen=250, label="Ambient Light", unit="raw"))
-        self.emitter_node.add_value("led_main_ok", TrackedValue(maxlen=250, label="Main LED OK"))
-        self.emitter_node.add_value("led_sec_ok", TrackedValue(maxlen=250, label="Secondary LED OK"))
+        self.emitter_node.add_value("ldr", TrackedValue(maxlen=_HISTORY_FAST, label="Ambient Light", unit="raw"))
+        self.emitter_node.add_value("led_main_ok", TrackedValue(maxlen=250, label="Main LED OK", persist=False))
+        self.emitter_node.add_value("led_sec_ok", TrackedValue(maxlen=250, label="Secondary LED OK", persist=False))
         self.emitter_node.add_value("fog_override", TrackedValue(
             initial=False, settable=True, on_set=self._set_fog_override, label="Fog Override",
         ))
         self.emitter_node.add_value("backup_override", TrackedValue(
             initial=False, settable=True, on_set=self._set_emitter_backup, label="Emitter Backup",
         ))
-        self.emitter_node.add_value("backup_pwm_active", TrackedValue(initial=False, maxlen=250, label="Backup PWM"))
+        self.emitter_node.add_value("backup_pwm_active", TrackedValue(initial=False, maxlen=250, label="Backup PWM", persist=False))
         self.em_sim_tv = self.emitter_node.add_value("sim", TrackedValue(
             initial=True, settable=False, on_set=lambda v: self._on_sim_change("emitter", v),
             label="Simulated", role="admin",
@@ -157,9 +163,9 @@ class LighthouseSystem:
         plat = self.root.add_node(Node("comm_platform"))
         self.servo_node = plat.add_node(Node("servo"))
         self.servo_node.add_value("angle", TrackedValue(
-            initial=0.0, maxlen=250, settable=True, on_set=self._set_servo_angle, label="Servo Angle", unit="deg",
+            initial=0.0, maxlen=_HISTORY_FAST, settable=True, on_set=self._set_servo_angle, label="Servo Angle", unit="deg",
         ))
-        self.servo_node.add_value("dac_readback", TrackedValue(maxlen=60, label="DAC Readback", unit="deg"))
+        self.servo_node.add_value("dac_readback", TrackedValue(maxlen=_HISTORY_SLOW, label="DAC Readback", unit="deg"))
         self.servo_node.add_value("backup_override", TrackedValue(
             initial=False, settable=True, on_set=self._set_servo_backup, label="Servo Backup",
         ))
@@ -170,8 +176,9 @@ class LighthouseSystem:
         ))
 
         self.radar_node = plat.add_node(Node("radar"))
-        self.radar_node.add_value("distance", TrackedValue(maxlen=250, label="Range", unit="mm"))
-        self.radar_node.add_value("ship_count", TrackedValue(initial=0, label="Ships Detected"))
+        self.radar_node.add_value("distance", TrackedValue(maxlen=_HISTORY_FAST, label="Range", unit="mm"))
+        self.radar_node.add_value("lidar_angle", TrackedValue(initial=SCAN_MIN_DEG, label="Last Lidar Angle", unit="deg"))
+        self.radar_node.add_value("ship_count", TrackedValue(initial=0, maxlen=_HISTORY_SWEEP, label="Ships Detected"))
         self.radar_node.add_value("ships", EventLog(maxlen=20, label="Detected Ships"))
         self.radar_node.add_value("bins", TrackedValue(initial=[2000] * 18, maxlen=5, label="Radar Bins", persist=False))
         self.radar_sim_tv = self.radar_node.add_value("sim", TrackedValue(
@@ -383,12 +390,13 @@ class LighthouseSystem:
         return en
 
     def step_radar(self) -> None:
-        """Pipelined 50 ms step: read previous angle's range -> queue IR -> move servo."""
+        """Pipelined 150 ms step: read previous angle's range -> queue IR -> move servo."""
         self.drain_ir_queue()
         prev_ang = self._scan_angle
         try:
             dist = int(self.vl53.range)
             self.fault("VL53L0X_FAIL", False, "ERROR", "", None)
+            self.radar_node.values["lidar_angle"].update(prev_ang)
             self.radar_node.values["distance"].update(dist)
             for cmd in self.detector.record_step(prev_ang, dist):
                 self.send_ir(IR_DEVICE_ID, cmd, dist, prev_ang)

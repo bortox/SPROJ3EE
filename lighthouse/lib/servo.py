@@ -1,6 +1,9 @@
 from default_values import (
     DAC_DATA_MASK,
     DAC_PDM_MASK,
+    SERVO_DAC_VREF,
+    SERVO_DAC_V_AT_0,
+    SERVO_DAC_V_AT_90,
     SERVO_DEG_SPAN,
     SERVO_BACKUP_PWM_FREQ,
 )
@@ -62,9 +65,27 @@ class DAC121:
 
 # Helper functions from angle to DAC
 
-# Convert a servo angle in degrees to a 12-bit DAC code
+# Main (DAC) mode is calibrated in volts: 0 deg = 1.65 V, 90 deg = 0.95 V.
+def angle_to_voltage(angle: float) -> float:
+    return SERVO_DAC_V_AT_0 + (SERVO_DAC_V_AT_90 - SERVO_DAC_V_AT_0) * (
+        angle / SERVO_DEG_SPAN
+    )
+
+
+# Convert a servo angle in degrees to a 12-bit DAC code.
 def angle_to_reading(angle: float) -> int:
-    return int(round(angle * DAC_MAX_CODE / SERVO_DEG_SPAN))
+    return int(round(angle_to_voltage(angle) * DAC_MAX_CODE / SERVO_DAC_VREF))
+
+
+# Convert a DAC code back to a servo angle (inverse of the voltage calibration).
+def reading_to_angle(reading: int) -> float:
+    volts = reading * SERVO_DAC_VREF / DAC_MAX_CODE
+    angle = (
+        (SERVO_DAC_V_AT_0 - volts)
+        * SERVO_DEG_SPAN
+        / (SERVO_DAC_V_AT_0 - SERVO_DAC_V_AT_90)
+    )
+    return max(0.0, min(float(SERVO_DEG_SPAN), angle))
 
 # Convert an angle to a PWM duty cycle in NS
 # TODO check values with beni for pcb
@@ -107,4 +128,4 @@ class Servo:
         return enabled
 
     def read_dac_angle(self) -> float:
-        return self._dac.get_data() * SERVO_DEG_SPAN / DAC_MAX_CODE
+        return reading_to_angle(self._dac.get_data())

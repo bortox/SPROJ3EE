@@ -14,8 +14,8 @@ try:
     from lh_secrets import USERS
 except ImportError:
     USERS = {
-        "operator": {"key": "lh-op-default", "role": "operator"},
-        "admin": {"key": "lh-admin-default", "role": "admin"},
+        "operator": {"key": "lh-op-demo-key-2026", "role": "operator"},
+        "admin": {"key": "lh-admin-demo-2026", "role": "admin"},
     }
 
 ROLES = {"viewer": 0, "operator": 1, "admin": 2}

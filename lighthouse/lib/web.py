@@ -7,7 +7,7 @@ except ImportError:
     import json
 
 from auth import has_role, issue_nonce, verify_signed_request
-from data import now_epoch_s
+from data import _async_yield, now_epoch_s
 from wifi import set_rtc_epoch
 
 _INDEX_PATHS = ("www/index.html", "lighthouse/www/index.html")
@@ -85,12 +85,26 @@ async def _send_json(writer, status: int, obj, extra_headers: str = "") -> None:
 async def _stream_index(writer) -> None:
     for p in _INDEX_PATHS:
         try:
-            with open(p, "rb") as f:
-                data = f.read()
-            await _send_response(writer, 200, "text/html; charset=utf-8", data)
-            return
+            size = os.stat(p)[6]
         except OSError:
             continue
+        hdr = (
+            "HTTP/1.1 200 OK\r\n"
+            "Content-Type: text/html; charset=utf-8\r\n"
+            f"Content-Length: {size}\r\n"
+            "Cache-Control: no-store\r\n"
+            "Connection: close\r\n\r\n"
+        ).encode("ascii")
+        writer.write(hdr)
+        await writer.drain()
+        with open(p, "rb") as f:
+            while True:
+                chunk = f.read(1024)
+                if not chunk:
+                    break
+                writer.write(chunk)
+                await writer.drain()
+        return
     await _send_response(writer, 404, "text/plain", b"index.html not found")
 
 
@@ -107,7 +121,7 @@ def _history_files() -> list:
 
 
 async def _stream_history_download(writer, root) -> None:
-    root.flush_all()
+    await root.flush_all_async(force=True)
     root._history_busy += 1
     try:
         hdr = (
@@ -133,51 +147,123 @@ async def _stream_history_download(writer, root) -> None:
         root._history_busy -= 1
 
 
-async def _query_history(root, raw_path: str, mins: int, max_items: int = 500) -> list:
-    target = _normalize_path(raw_path, root.name)
-    cutoff = (now_epoch_s() - mins * 60) if mins > 0 else 0
+def _history_start(history, cutoff):
+    """Binary-search the first sample at or after cutoff."""
+    lo = 0
+    hi = len(history)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if history[mid][0] < cutoff:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
+def _history_end(history, end):
+    """Binary-search the first sample strictly after end."""
+    lo = 0
+    hi = len(history)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if history[mid][0] <= end:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
+def _downsample_indices(total, limit):
+    """Return evenly spaced indices over the full span, including both ends."""
+    if total <= limit:
+        return range(total)
+    if limit <= 1:
+        return (total - 1,)
+    return [idx * (total - 1) // (limit - 1) for idx in range(limit)]
+
+
+async def _flash_history(target, start_ts, end_ts):
+    """Read matching flash records; return them in chronological order."""
     items = []
-    root._history_busy += 1
-    try:
-        for fpath in _history_files():
-            if fpath != "/history.jsonl":
-                try:
-                    max_ts = int(fpath.rsplit("_", 1)[1].split(".", 1)[0])
-                    if cutoff and max_ts < cutoff:
-                        continue
-                except Exception:
-                    pass
+    for fpath in _history_files():
+        if fpath != "/history.jsonl":
             try:
-                with open(fpath, "r") as f:
-                    line_no = 0
-                    for line in f:
-                        line_no += 1
-                        if line_no % 50 == 0:
-                            await asyncio.sleep_ms(0)
-                        if target not in line:
-                            continue
-                        try:
-                            rec = json.loads(line)
-                            if rec.get("path") == target and rec.get("ts", 0) >= cutoff:
-                                items.append([rec["ts"], rec["value"]])
-                                if len(items) > max_items:
-                                    items.pop(0)
-                        except Exception:
-                            continue
-            except OSError:
-                continue
+                max_ts = int(fpath.rsplit("_", 1)[1].split(".", 1)[0])
+                if start_ts and max_ts < start_ts:
+                    continue
+            except Exception:
+                pass
         try:
-            _, _, tv = _resolve_node_value(root, raw_path)
-            tail = tv.history[-tv._unflushed:] if tv._unflushed else []
-            for ts, val in tail:
-                if ts >= cutoff:
-                    items.append([ts, val])
-                    if len(items) > max_items:
-                        items.pop(0)
-        except KeyError:
-            pass
-    finally:
-        root._history_busy -= 1
+            with open(fpath, "r") as f:
+                line_no = 0
+                for line in f:
+                    line_no += 1
+                    if line_no % 50 == 0:
+                        await _async_yield()
+                    if target not in line:
+                        continue
+                    try:
+                        rec = json.loads(line)
+                        if (rec.get("path") == target and
+                                start_ts <= rec.get("ts", 0) <= end_ts):
+                            items.append([rec["ts"], rec["value"]])
+                    except Exception:
+                        continue
+        except OSError:
+            continue
+    items.sort(key=lambda item: item[0])
+    return items
+
+
+async def _query_history(root, raw_path: str, mins: int, max_items: int = 500,
+                         from_ts=None, to_ts=None) -> list:
+    """Serve the requested window from RAM, using flash only for older samples."""
+    target = _normalize_path(raw_path, root.name)
+    now = now_epoch_s()
+    if from_ts is not None or to_ts is not None:
+        cutoff = int(from_ts) if from_ts is not None else 0
+        end_ts = int(to_ts) if to_ts is not None else now
+        if cutoff > end_ts:
+            return []
+    else:
+        cutoff = (now - mins * 60) if mins > 0 else 0
+        end_ts = now
+    try:
+        _, _, tv = _resolve_node_value(root, raw_path)
+    except KeyError:
+        return []
+
+    history = tv.history
+    count = len(history)
+    ram_start = _history_start(history, cutoff)
+    ram_end = _history_end(history, end_ts)
+    need_flash = count == 0 or cutoff < history[0][0]
+    flash_items = []
+    if need_flash:
+        root._history_busy += 1
+        try:
+            flash_items = await _flash_history(target, cutoff, end_ts)
+        finally:
+            root._history_busy -= 1
+        # History may have advanced while the flash scan yielded.
+        history = tv.history
+        count = len(history)
+        ram_start = _history_start(history, cutoff)
+        ram_end = _history_end(history, end_ts)
+        if count:
+            earliest = history[0][0]
+            flash_items = [item for item in flash_items if item[0] < earliest]
+        flash_items.sort(key=lambda item: item[0])
+
+    ram_count = max(0, ram_end - ram_start)
+    total = len(flash_items) + ram_count
+    items = []
+    for idx in _downsample_indices(total, max_items):
+        if idx < len(flash_items):
+            items.append(flash_items[idx])
+        else:
+            ts, value = history[ram_start + idx - len(flash_items)]
+            items.append([ts, value])
     return items
 
 
@@ -209,7 +295,7 @@ async def handle_client(reader, writer, sys) -> None:
         raw_body_bytes = await asyncio.wait_for(reader.readexactly(clen), _READ_TIMEOUT_S) if clen > 0 else b""
         raw_body = raw_body_bytes.decode("utf-8")
 
-        if method == "GET" and path == "/":
+        if method == "GET" and path in ("/", "/index.html"):
             headers_sent = True
             await _stream_index(writer)
         elif method == "GET" and path == "/api/nonce":
@@ -219,13 +305,16 @@ async def handle_client(reader, writer, sys) -> None:
                 "nodes": sys.root.latest_values(),
                 "active_faults": sys.active_faults,
                 "ts": now_epoch_s(),
-            })
+            }, "Cache-Control: no-store\r\n")
         elif method == "GET" and path == "/api/history":
             q = _parse_query(qs)
             target = q.get("path", "")
             mins = int(q.get("mins", "0") or "0")
-            items = await _query_history(sys.root, target, mins)
-            await _send_json(writer, 200, {"path": target, "count": len(items), "items": items})
+            from_ts = int(q["from"]) if q.get("from") not in (None, "") else None
+            to_ts = int(q["to"]) if q.get("to") not in (None, "") else None
+            items = await _query_history(sys.root, target, mins, from_ts=from_ts, to_ts=to_ts)
+            await _send_json(writer, 200, {"path": target, "count": len(items), "items": items},
+                             "Cache-Control: no-store\r\n")
         elif method == "GET" and path == "/api/history/download":
             headers_sent = True
             await _stream_history_download(writer, sys.root)
@@ -290,6 +379,8 @@ async def handle_client(reader, writer, sys) -> None:
             await _send_json(writer, 200, {"ok": True, "path": tpath, "value": tv.current})
         else:
             await _send_response(writer, 404, "text/plain", b"Not Found")
+    except asyncio.TimeoutError:
+        pass
     except Exception as exc:
         if not headers_sent:
             try:

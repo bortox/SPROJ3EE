@@ -1,6 +1,12 @@
 import time
 
-from default_values import LCD_ERROR_MS, LCD_ROTATE_MS, TABLE_MAX_MM
+from default_values import (
+    LCD_ERROR_MS,
+    LCD_ROTATE_MS,
+    SCAN_MAX_DEG,
+    SCAN_MIN_DEG,
+    TABLE_MAX_MM,
+)
 
 # Custom 5x8 glyphs for 20x4 radar bars and sweep cursor
 _GLYPHS = (
@@ -67,9 +73,10 @@ class LcdController:
         radar = sys.root.children["comm_platform"].children["radar"]
         servo = sys.root.children["comm_platform"].children["servo"]
         bins = radar.bins or [TABLE_MAX_MM] * 18
-        cur_col = min(17, max(0, int(servo.angle // 10)))
+        span = max(1, SCAN_MAX_DEG - SCAN_MIN_DEG)
+        cur_col = min(17, max(0, int((servo.angle - SCAN_MIN_DEG) * 18 / span)))
 
-        # Map each 10-deg bin to height 0..3 across rows 0..2
+        # Map each of the 18 sweep bins to height 0..3 across rows 0..2
         rows = [[" "] * 20 for _ in range(3)]
         for col, d in enumerate(bins[:18]):
             level = 0

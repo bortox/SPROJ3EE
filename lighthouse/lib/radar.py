@@ -3,6 +3,8 @@ import math
 from default_values import (
     IR_CMD_TOO_NEAR,
     IR_TOO_NEAR_MM,
+    SCAN_MAX_DEG,
+    SCAN_MIN_DEG,
     SHIP_MAX_WIDTH_MM,
     SHIP_MIN_WIDTH_MM,
     TABLE_MAX_MM,
@@ -16,7 +18,7 @@ class ShipDetector:
 
     def __init__(self) -> None:
         self.sweep_scan = {}  # {angle_deg: dist_mm}
-        self.bins = [TABLE_MAX_MM] * 18  # 10-deg bins for 20x4 LCD radar
+        self.bins = [TABLE_MAX_MM] * 18  # equal-angle bins for the 90-deg sweep
 
     def ir_commands_for(self, dist_mm: int) -> list:
         """Return distance in cm (1..254), plus IR_CMD_TOO_NEAR if < IR_TOO_NEAR_MM."""
@@ -32,7 +34,8 @@ class ShipDetector:
         """Store latest reading for angle_deg and return IR commands to transmit."""
         ang = int(round(angle_deg))
         self.sweep_scan[ang] = int(dist_mm)
-        bin_idx = min(17, max(0, ang // 10))
+        span = max(1, SCAN_MAX_DEG - SCAN_MIN_DEG)
+        bin_idx = min(17, max(0, int((ang - SCAN_MIN_DEG) * 18 / span)))
         self.bins[bin_idx] = int(dist_mm)
         return self.ir_commands_for(int(dist_mm))
 

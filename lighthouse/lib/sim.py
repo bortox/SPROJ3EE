@@ -86,12 +86,15 @@ class SimWorld:
         self.servo_readback_std = SIM_SERVO_READBACK_STD
         self.ship_width_mm = float(SHIP_WIDTH_MM)
 
-        # Two default parametric trajectories on the 2000x2000 mm table
+        # Two default trajectories in the 90-deg sector left of the side-mounted tower.
         self.ship_paths = [
-            lambda t: (350.0 * math.cos(0.45 * t), 900.0 + 350.0 * math.sin(0.45 * t)),
             lambda t: (
-                500.0 * math.sin(0.30 * t),
-                550.0 + 0.0015 * (500.0 * math.sin(0.30 * t)) ** 2,
+                -800.0 + 350.0 * math.cos(0.45 * t),
+                900.0 + 350.0 * math.sin(0.45 * t),
+            ),
+            lambda t: (
+                -500.0 + 500.0 * math.sin(0.30 * t),
+                550.0 + 0.0015 * (-500.0 + 500.0 * math.sin(0.30 * t)) ** 2,
             ),
         ]
 

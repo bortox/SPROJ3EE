@@ -1,4 +1,3 @@
-from data import Node, TrackedValue
 from default_values import (
     DAC_DATA_MASK,
     DAC_PDM_MASK,
@@ -63,11 +62,6 @@ class DAC121:
 
 # Helper functions from angle to DAC
 
-# Convert 12-bit DAC code to a servo angle in degrees
-def reading_to_angle(value: int) -> float:
-    # TODO: Raise error to errormanager if out of bounds
-    return value * SERVO_DEG_SPAN / DAC_MAX_CODE
-
 # Convert a servo angle in degrees to a 12-bit DAC code
 def angle_to_reading(angle: float) -> int:
     return int(round(angle * DAC_MAX_CODE / SERVO_DEG_SPAN))
@@ -78,50 +72,39 @@ def angle_to_duty_cycle(angle: float)  -> int:
     return int(750000 + angle * 1500000 / SERVO_DEG_SPAN)
 
 
-class Servo(Node):
-    """High-level servo control over a DAC121."""
+class Servo:
+    """Servo HAL backed by the DAC121 or backup PWM."""
 
-    def __init__(self, dac: DAC121, pwm_backup_pin: int, name: str = "servo") -> None:
-        super().__init__(name)
+    def __init__(self, dac: DAC121, pwm_backup_pin: int) -> None:
         self._dac = dac
-
-        # PWM backup system
         self._pwm_backup_pin = Pin(pwm_backup_pin, Pin.OUT, value=0)
         self.pwm = None
+        self.angle = 0.0
+        self.backup_override = False
+        self.backup_enabled = False
 
-        # Per-instance TrackedValues (zero decorators, multi-instance safe)
-        self.last_angle = TrackedValue(0.0, settable=True, on_set=self._apply_angle)
-        self.backup_override = TrackedValue(False, settable=True, on_set=self._apply_backup)
-        self.backup_enabled = TrackedValue(False)
-
-        self.last_angle = 0.0
-
-    def _apply_angle(self, angle: float) -> float:
+    def set_angle(self, angle: float) -> float:
         clamped = max(0.0, min(float(SERVO_DEG_SPAN), float(angle)))
-        if not self.backup_enabled:
-            self._dac.set_data(angle_to_reading(clamped))
-        else:
+        if self.backup_enabled:
             self.pwm.duty_ns(angle_to_duty_cycle(clamped))
+        else:
+            self._dac.set_data(angle_to_reading(clamped))
+        self.angle = clamped
         return clamped
 
-    def _apply_backup(self, enabled: bool) -> bool:
+    def set_backup(self, enabled: bool) -> bool:
         enabled = bool(enabled)
+        self.backup_override = enabled
         if enabled and not self.backup_enabled:
             self.pwm = PWM(self._pwm_backup_pin, freq=SERVO_BACKUP_PWM_FREQ)
-            self.pwm.duty_ns(angle_to_duty_cycle(self.last_angle))
-            self.values["backup_enabled"].update(True)
+            self.pwm.duty_ns(angle_to_duty_cycle(self.angle))
+            self.backup_enabled = True
         elif not enabled and self.backup_enabled:
             self.pwm.deinit()
             self.pwm = None
             self._pwm_backup_pin.init(Pin.OUT, value=0)
-            self.values["backup_enabled"].update(False)
+            self.backup_enabled = False
         return enabled
 
-    def set_backup(self, enabled: bool):
-        self.backup_override = enabled
-
-    def get_angle(self, read_dac: bool=False) -> float:
-        return reading_to_angle(self._dac.get_data()) if read_dac else self.last_angle
-
-    def set_angle(self, angle: float) -> None:
-        self.last_angle = angle
+    def read_dac_angle(self) -> float:
+        return self._dac.get_data() * SERVO_DEG_SPAN / DAC_MAX_CODE

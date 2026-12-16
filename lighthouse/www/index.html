@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lighthouse Telemetry</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;background:#1e293b;border-bottom:1px solid #334155}
+  .badge{padding:3px 8px;border-radius:999px;font-size:12px;font-weight:700}
+  .warn{background:#854d0e;color:#fef08a}.err{background:#991b1b;color:#fecaca}.ok{background:#166534;color:#bbf7d0}
+  main{padding:16px;max-width:1200px;margin:auto}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px}
+  .card h3{margin:0 0 8px;font-size:14px;color:#38bdf8;text-transform:uppercase}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #0f172a;font-size:13px;gap:8px}
+  a{color:#93c5fd;text-decoration:none}a:hover{text-decoration:underline}
+  button,input,select{background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:12px}
+  button{cursor:pointer}button:hover{border-color:#38bdf8}
+  #chart{width:100%;height:360px;background:#1e293b;border-radius:10px;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <div><b>Lighthouse</b> <span id="faults"></span></div>
+  <div id="authBox"></div>
+</header>
+<main id="app"></main>
+<script>
+// Compact pure-JS HMAC-SHA256 (works on plain http:// LAN origins without crypto.subtle)
+const sha256=(m)=>{const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];const H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];const b=typeof m==="string"?Array.from(new TextEncoder().encode(m)):m.slice();const l=b.length*8;b.push(0x80);while((b.length%64)!==56)b.push(0);for(let i=7;i>=0;i--)b.push(i<4?(l>>>(i*8))&255:0);const r=(x,n)=>(x>>>n)|(x<<(32-n));for(let i=0;i<b.length;i+=64){const w=new Array(64);for(let j=0;j<16;j++)w[j]=(b[i+j*4]<<24)|(b[i+j*4+1]<<16)|(b[i+j*4+2]<<8)|b[i+j*4+3];for(let j=16;j<64;j++){const s0=r(w[j-15],7)^r(w[j-15],18)^(w[j-15]>>>3);const s1=r(w[j-2],17)^r(w[j-2],19)^(w[j-2]>>>10);w[j]=(w[j-16]+s0+w[j-7]+s1)|0;}let[a,c,d,e,f,g,h,k]=H;for(let j=0;j<64;j++){const S1=r(e,6)^r(e,11)^r(e,25);const ch=(e&f)^(~e&g);const t1=(k+S1+ch+K[j]+w[j])|0;const S0=r(a,2)^r(a,13)^r(a,22);const maj=(a&c)^(a&d)^(c&d);const t2=(S0+maj)|0;k=h;h=g;g=f;f=(e+t1)|0;e=d;d=c;c=a;a=(t1+t2)|0;}H[0]=(H[0]+a)|0;H[1]=(H[1]+c)|0;H[2]=(H[2]+d)|0;H[3]=(H[3]+e)|0;H[4]=(H[4]+f)|0;H[5]=(H[5]+g)|0;H[6]=(H[6]+h)|0;H[7]=(H[7]+k)|0;}const out=[];for(const v of H)out.push((v>>>24)&255,(v>>>16)&255,(v>>>8)&255,v&255);return out;};
+const hmacHex=(k,m)=>{let kb=Array.from(new TextEncoder().encode(k));if(kb.length>64)kb=sha256(kb);while(kb.length<64)kb.push(0);const o=kb.map(x=>x^0x5c),i=kb.map(x=>x^0x36);const mb=Array.from(new TextEncoder().encode(m));return sha256(o.concat(sha256(i.concat(mb)))).map(x=>x.toString(16).padStart(2,"0")).join("");};
+
+let state=null, mins=15, timeSynced=false;
+const getCreds=()=>({u:sessionStorage.getItem("lh_u")||"",k:sessionStorage.getItem("lh_k")||"",r:sessionStorage.getItem("lh_r")||""});
+async function signedPost(ep,obj){
+  const {u,k}=getCreds();
+  if(!u||!k){alert("Sign in first");return null;}
+  const nr=await fetch("/api/nonce"); const {nonce}=await nr.json();
+  const raw=obj===null?"":JSON.stringify(obj);
+  const sig=hmacHex(k,`${nonce}|POST|${ep}|${raw}`);
+  return fetch(ep,{method:"POST",headers:{"Content-Type":"application/json","X-Auth-User":u,"X-Auth-Nonce":nonce,"X-Auth-Sig":sig},body:raw});
+}
+async function login(){
+  const u=document.getElementById("lu").value.trim(), k=document.getElementById("lk").value;
+  sessionStorage.setItem("lh_u",u); sessionStorage.setItem("lh_k",k);
+  const res=await signedPost("/api/auth/check",{});
+  if(res&&res.ok){const d=await res.json();sessionStorage.setItem("lh_r",d.role);renderAuth();render();}
+  else{sessionStorage.clear();alert("Invalid credentials");}
+}
+function logout(){sessionStorage.clear();renderAuth();render();}
+function renderAuth(){
+  const {u,r}=getCreds(); const el=document.getElementById("authBox");
+  el.innerHTML=u?`<span>${u} (${r})</span> <button onclick="logout()">Logout</button>`
+    :`<input id="lu" placeholder="user" size="8"> <input id="lk" type="password" placeholder="key" size="10"> <button onclick="login()">Sign in</button>`;
+}
+async function setVal(path,val){
+  const res=await signedPost("/api/set",{path,value:val});
+  if(res&&!res.ok){const d=await res.json();alert(d.error||"Denied");}
+  poll();
+}
+function drawCanvas(el,items){
+  el.innerHTML='<canvas width="900" height="340" style="width:100%;height:100%"></canvas>';
+  const c=el.firstChild, ctx=c.getContext("2d"), nums=items.filter(x=>typeof x[1]==="number");
+  if(!nums.length){ctx.fillStyle="#94a3b8";ctx.fillText("No numeric data",20,30);return;}
+  const mn=Math.min(...nums.map(x=>x[1])), mx=Math.max(...nums.map(x=>x[1]))||mn+1;
+  ctx.strokeStyle="#38bdf8";ctx.lineWidth=2;ctx.beginPath();
+  nums.forEach((p,i)=>{const x=20+(i/(Math.max(1,nums.length-1)))*860;const y=320-((p[1]-mn)/(mx-mn||1))*290;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+  ctx.stroke();
+}
+async function renderHistory(path){
+  const app=document.getElementById("app");
+  app.innerHTML=`<div><a href="#/">← Back</a> <b>${path}</b> | Window: ${[1,5,15,60,0].map(m=>`<button onclick="mins=${m};renderHistory('${path}')">${m?m+"m":"All"}</button>`).join(" ")} <a href="/api/history/download"><button>Download All History</button></a> <span id="cnt"></span></div><div id="chart"></div>`;
+  const r=await fetch(`/api/history?path=${encodeURIComponent(path)}&mins=${mins}`);
+  const d=await r.json();
+  document.getElementById("cnt").textContent=`(${d.count} items)`;
+  const el=document.getElementById("chart");
+  if(window.Plotly){
+    Plotly.newPlot(el,[{x:d.items.map(i=>new Date(i[0]*1000)),y:d.items.map(i=>i[1]),mode:"lines+markers"}],{paper_bgcolor:"#1e293b",plot_bgcolor:"#1e293b",font:{color:"#e2e8f0"}});
+  }else{drawCanvas(el,d.items);}
+}
+function render(){
+  if(location.hash.startsWith("#/history/")){renderHistory(location.hash.slice(10));return;}
+  if(!state)return;
+  const f=Object.entries(state.active_faults||{});
+  document.getElementById("faults").innerHTML=f.length?f.map(([c,v])=>`<span class="badge ${v.level==="ERROR"?"err":"warn"}">${c}</span>`).join(" "):`<span class="badge ok">OK</span>`;
+  let html='<div class="grid">';
+  for(const [npath,vals] of Object.entries(state.nodes||{})){
+    const keys=Object.keys(vals); if(!keys.length)continue;
+    html+=`<div class="card"><h3>${npath}</h3>`;
+    for(const k of keys){
+      const it=vals[k], fp=`${npath}/${k}`;
+      let ctrl="";
+      if(it.settable){
+        if(typeof it.value==="boolean")ctrl=`<button onclick="setVal('${fp}',${!it.value})">${it.value?"ON":"OFF"}</button>`;
+        else if(k==="mode")ctrl=`<select onchange="setVal('${fp}',this.value)">${["AUTO","RADAR","VALUES","ERRORS"].map(m=>`<option ${it.value===m?"selected":""}>${m}</option>`).join("")}</select>`;
+        else ctrl=`<input type="number" value="${it.value}" style="width:65px" onchange="setVal('${fp}',Number(this.value))">`;
+      }
+      html+=`<div class="row"><a href="#/history/${fp}">${it.label||k}</a><span>${typeof it.value==="object"?JSON.stringify(it.value):it.value}${it.unit?" "+it.unit:""} ${ctrl}</span></div>`;
+    }
+    html+="</div>";
+  }
+  document.getElementById("app").innerHTML=html+"</div>";
+}
+async function poll(){
+  const r=await fetch("/api/state"); state=await r.json();
+  if(!timeSynced){
+    timeSynced=true;
+    const w=state.nodes["lighthouse/user_interaction/wifi"];
+    if(w&&w.ntp_synced&&!w.ntp_synced.value)fetch("/api/time",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({epoch_s:Math.floor(Date.now()/1000)})});
+  }
+  if(!location.hash.startsWith("#/history/"))render();
+}
+window.onhashchange=render;
+(async()=>{
+  if(location.hash.includes("user=")&&location.hash.includes("key=")){
+    const p=new URLSearchParams(location.hash.slice(1));
+    const u=p.get("user"), k=p.get("key");
+    if(u&&k){
+      sessionStorage.setItem("lh_u",u); sessionStorage.setItem("lh_k",k);
+      history.replaceState(null,"",location.pathname+location.search);
+      const res=await signedPost("/api/auth/check",{});
+      if(res&&res.ok){const d=await res.json();sessionStorage.setItem("lh_r",d.role);}
+      else{sessionStorage.clear();}
+    }
+  }
+  renderAuth();poll();setInterval(poll,1000);
+})();
+</script>
+</body>
+</html>

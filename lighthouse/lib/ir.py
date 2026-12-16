@@ -18,11 +18,11 @@ class InfraredTx:
         self._buffer.append(int(timing_us))
 
     def trigger(self) -> None:
-        rmt = self.rmt
-        payload = tuple(self._buffer)
-        rmt.write_pulses(payload, 1)
-        rmt.wait_done()
-        self.reset()
+        try:
+            self.rmt.write_pulses(tuple(self._buffer), 1)
+            self.rmt.wait_done()
+        finally:
+            self.reset()
 
 # Reference for data formats: https://www.vishay.com/docs/80071/dataform.pdf
 class NEC(InfraredTx):
@@ -31,11 +31,15 @@ class NEC(InfraredTx):
     # then finally end burst. The buffer is then sent to RMT peripheral
     # linked to the IR led
     def send(self, device_id: int, command: int):
+        for name, value in (("device_id", device_id), ("command", command)):
+            if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 0xFF:
+                raise ValueError(name + " must be an integer from 0 to 255")
         self._add_start_burst()
         self._add_code(device_id)
         self._add_code(command)
         self._add_end_burst()
         self.trigger()
+        return {"dev": device_id, "cmd": command}
 
     def _add_code(self, data: int) -> None:
         self._add_serialized(data)

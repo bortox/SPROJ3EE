@@ -144,7 +144,7 @@ class SimVL53L0X:
 
         for path_fn in w.ship_paths:
             x, y = path_fn(t)
-            d = math.hypot(x, y)
+            d = math.sqrt(x * x + y * y)
             if d < 1.0:
                 continue
             # Polar angle: 0 deg = -x, 90 deg = +y (straight ahead), 180 deg = +x

@@ -143,13 +143,18 @@ class Node:
         object.__setattr__(self, "_history_busy", 0)
 
     def __getattr__(self, name):
-        values = object.__getattribute__(self, "values")
+        if name == "values":
+            raise AttributeError(name)
+        values = self.values
         if name in values:
             return values[name].current
         raise AttributeError(name)
 
     def __setattr__(self, name, value):
-        values = object.__getattribute__(self, "values")
+        if name in ("name", "children", "values", "_history_busy"):
+            object.__setattr__(self, name, value)
+            return
+        values = self.values
         if isinstance(value, EventLog):
             values[name] = value
         elif name in values:

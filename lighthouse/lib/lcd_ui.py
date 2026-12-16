@@ -55,7 +55,8 @@ class LcdController:
         if not badge:
             return _pad20(left_text)
         avail = 20 - len(badge) - 1
-        return _pad20(left_text[:avail].ljust(avail) + " " + badge)
+        s = left_text[:avail]
+        return _pad20(s + (" " * (avail - len(s))) + " " + badge)
 
     def _blink_val(self, text: str, fault_codes, active_faults: dict, blink_on: bool) -> str:
         if not blink_on and any(c in active_faults for c in fault_codes):

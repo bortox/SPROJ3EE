@@ -1,4 +1,4 @@
 __pycache__/
 *.pyc
 .DS_Store
-lighthouse/lib/secrets.py
+lighthouse/lib/lh_secrets.py

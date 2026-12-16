@@ -14,6 +14,7 @@ class LighthouseEmitter:
         self._led_main_in = Pin(led_main_in, Pin.IN)
         self._led_secondary_in = Pin(led_secondary_in, Pin.IN)
         self._adc = ADC(Pin(ldr_in))
+        self._adc.atten(ADC.ATTN_11DB)
         self.ldr_value = self._adc.read_u16()
         self._backup_signal = Pin(backup_signal, Pin.OUT, value=0)
         self._backup_pwm_enabled = False

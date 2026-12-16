@@ -5,9 +5,14 @@ from web import start_web_server
 from wifi import create_network
 
 
-async def _loop(interval_ms: int, fn) -> None:
+async def _loop(interval_ms: int, fn, sys, name: str) -> None:
+    code = f"LOOP_{name.upper()}"
     while True:
-        fn()
+        try:
+            fn()
+            sys.fault(code, False, "ERROR", "", None)
+        except Exception as exc:
+            sys.fault(code, True, "ERROR", f"{name}: {exc}", name)
         await asyncio.sleep_ms(interval_ms)
 
 
@@ -17,10 +22,10 @@ async def _main() -> None:
     await start_web_server(sys, port=80)
 
     await asyncio.gather(
-        _loop(50, lambda: (sys.step_radar(), sys.poll_emitter())),
-        _loop(250, lambda: (sys.poll_env(), sys.lcd_ui.render(sys))),
-        _loop(5000, sys.poll_board_and_wifi),
-        _loop(30000, sys.root.flush_all),
+        _loop(50, lambda: (sys.step_radar(), sys.poll_emitter()), sys, "radar_emitter"),
+        _loop(250, lambda: (sys.poll_env(), sys.lcd_ui.render(sys)), sys, "env_lcd"),
+        _loop(5000, sys.poll_board_and_wifi, sys, "board_wifi"),
+        _loop(10000, sys.root.flush_all, sys, "flush_all"),
     )
 
 

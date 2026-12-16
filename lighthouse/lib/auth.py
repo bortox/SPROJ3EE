@@ -11,7 +11,7 @@ except ImportError:
     import binascii as _binascii
 
 try:
-    from secrets import USERS
+    from lh_secrets import USERS
 except ImportError:
     USERS = {
         "operator": {"key": "lh-op-default", "role": "operator"},

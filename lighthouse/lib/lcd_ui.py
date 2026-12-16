@@ -27,6 +27,7 @@ class LcdController:
         self.lcd = lcd
         self.mode = "AUTO"
         self._cache = ["", "", "", ""]
+        self._next_row = 0
         self._phase_start_ms = time.ticks_ms()
         self._phase_idx = 0
         if self.lcd is not None:
@@ -205,10 +206,15 @@ class LcdController:
             else:
                 lines = self._render_errors(af, self._phase_idx - 4)
 
-        for row, text in enumerate(lines):
+        for i in range(4):
+            row = (self._next_row + i) % 4
+            text = lines[row]
             if text != self._cache[row]:
-                self._cache[row] = text
                 try:
                     self.lcd.print_line(text, row)
+                    self._cache[row] = text
+                    sys.fault("LCD_IO_ERROR", False, "ERROR", "", None)
                 except OSError:
                     sys.fault("LCD_IO_ERROR", True, "ERROR", "LCD write failed", row)
+                self._next_row = (row + 1) % 4
+                break  # Round-robin 1 dirty row per tick (~34 ms) to avoid starving rows 1..3

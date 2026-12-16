@@ -23,8 +23,8 @@ SERVO_BACKUP_PWM_FREQ = const(50)
 # WIFI
 AP_SSID = "Lighthouse"
 AP_PASSWORD = "light1234"
-STA_SSID = ""
-STA_PASSWORD = ""
+STA_SSID = "LHtimesync"
+STA_PASSWORD = "00000000"
 
 # RADAR / TABLE / IR / LCD
 TABLE_MAX_MM = const(2000)
@@ -36,7 +36,7 @@ SCAN_MAX_DEG = const(180)
 SCAN_STEP_DEG = const(4)
 
 IR_DEVICE_ID = const(0x01)
-IR_TOO_NEAR_MM = const(200)
+IR_TOO_NEAR_MM = const(400)
 IR_CMD_TOO_NEAR = const(0xFF)
 
 LCD_ROTATE_MS = const(3000)

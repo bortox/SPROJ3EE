@@ -9,7 +9,8 @@ lcd : LCD = None
 def init(i2c=None):
     try:
         global lcd
-        i2c = machine.I2C(0, scl=machine.Pin(22), sda=machine.Pin(21))
+        if i2c is None:
+            i2c = machine.I2C(0, scl=machine.Pin(9), sda=machine.Pin(8))
 
         # Scan for devices first
         devices = i2c.scan()
@@ -17,7 +18,7 @@ def init(i2c=None):
 
         if not devices:
             print("No I2C devices found! Check wiring.")
-            exit()
+            return None
 
         # Try common addresses
         lcd_addr = None
@@ -29,7 +30,7 @@ def init(i2c=None):
 
         if lcd_addr is None:
             print("No LCD found at common addresses. Try:", [hex(d) for d in devices])
-            exit()
+            return None
 
         print(f"Using LCD at address: 0x{lcd_addr:02x}")
 

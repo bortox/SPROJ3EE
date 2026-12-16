@@ -1,3 +1,4 @@
+import os
 import time
 import ujson
 
@@ -27,18 +28,20 @@ class EventLog:
         "settable",
         "label",
         "unit",
+        "persist",
         "_unflushed",
     )
 
-    def __init__(self, maxlen=30, visible=True, label=None):
+    def __init__(self, maxlen=30, visible=True, label=None, persist=True):
         self.maxlen = maxlen
-        self.history = []  # [(tick_ms, value), ...]
+        self.history = []  # [(ts, value), ...]
         self.current = None
         self.last_update = None
         self.visible = visible
         self.settable = False
         self.label = label
         self.unit = None
+        self.persist = persist
         self._unflushed = 0
 
     def update(self, event, ts=None):
@@ -67,8 +70,9 @@ class TrackedValue(EventLog):
         label=None,
         unit=None,
         role=None,
+        persist=True,
     ):
-        super().__init__(maxlen=maxlen, visible=visible, label=label)
+        super().__init__(maxlen=maxlen, visible=visible, label=label, persist=persist)
         self.current = initial
         self.min_val = None
         self.max_val = None
@@ -130,12 +134,13 @@ class TrackedValue(EventLog):
 class Node:
     """Tree container for telemetry values and child subsystems."""
 
-    __slots__ = ("name", "children", "values")
+    __slots__ = ("name", "children", "values", "_history_busy")
 
     def __init__(self, name):
         object.__setattr__(self, "name", name)
         object.__setattr__(self, "children", {})
         object.__setattr__(self, "values", {})
+        object.__setattr__(self, "_history_busy", 0)
 
     def __getattr__(self, name):
         values = object.__getattribute__(self, "values")
@@ -174,18 +179,50 @@ class Node:
         for child in self.children.values():
             yield from child.walk(path)
 
-    def flush_all(self, store_path="/history.jsonl"):
-        """Write all unflushed samples across the tree in one file open."""
+    def _rotate_if_needed(self, store_path: str, max_bytes: int) -> None:
+        try:
+            size = os.stat(store_path)[6]
+        except OSError:
+            return
+        if size < max_bytes:
+            return
+        min_ts = now_epoch_s()
+        max_ts = min_ts
+        try:
+            with open(store_path, "r") as f:
+                first = f.readline()
+                if first:
+                    min_ts = ujson.loads(first).get("ts", min_ts)
+        except Exception:
+            pass
+        # Keep at most 1 rotated archive so total flash usage stays bounded
+        base = store_path.rsplit(".", 1)[0]
+        for fname in os.listdir("/"):
+            if fname.startswith("history_") and fname.endswith(".jsonl"):
+                try:
+                    os.remove("/" + fname)
+                except OSError:
+                    pass
+        os.rename(store_path, f"{base}_{min_ts}_{max_ts}.jsonl")
+
+    def flush_all(self, store_path="/history.jsonl", max_bytes=524288):
+        """Write all unflushed samples across the tree in one file open, with rotation."""
+        if not self._history_busy:
+            self._rotate_if_needed(store_path, max_bytes)
+        flushed = []
         with open(store_path, "a") as f:
             for path, node in self.walk():
                 for name, item in node.values.items():
-                    if item._unflushed:
+                    if item.persist and item._unflushed:
                         full_path = f"{path}/{name}"
                         for ts, value in item.history[-item._unflushed:]:
                             f.write(f'{{"path":"{full_path}","ts":{ts},"value":')
                             ujson.dump(value, f)
                             f.write("}\n")
-                        item._unflushed = 0
+                        flushed.append(item)
+            f.flush()
+        for item in flushed:
+            item._unflushed = 0
 
     def latest_values(self):
         return {

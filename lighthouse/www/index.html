@@ -108,7 +108,9 @@ async function poll(){
   if(!timeSynced){
     timeSynced=true;
     const w=state.nodes["lighthouse/user_interaction/wifi"];
-    if(w&&w.ntp_synced&&!w.ntp_synced.value)fetch("/api/time",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({epoch_s:Math.floor(Date.now()/1000)})});
+    if(w&&w.ntp_synced&&!w.ntp_synced.value&&getCreds().r==="admin"){
+      signedPost("/api/time",{epoch_s:Math.floor(Date.now()/1000)});
+    }
   }
   if(!location.hash.startsWith("#/history/"))render();
 }

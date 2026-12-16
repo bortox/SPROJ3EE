@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lighthouse" / "lib"))
 from auth import hmac_sha256_hex  # noqa: E402
-from secrets import USERS  # noqa: E402
+from lh_secrets import USERS  # noqa: E402
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://192.168.4.1"
 

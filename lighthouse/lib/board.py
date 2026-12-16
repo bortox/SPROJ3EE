@@ -54,7 +54,7 @@ class Board:
 
     def get_flash_kb(self, path: str = "/") -> tuple:
         st = os.statvfs(path)
-        return (st[0] * st[2]) // 1024, (st[0] * (st[2] + st[3])) // 1024
+        return (st[0] * st[3]) // 1024, (st[0] * st[2]) // 1024
 
     def scan_i2c(self) -> list:
         return self.i2c.scan()
